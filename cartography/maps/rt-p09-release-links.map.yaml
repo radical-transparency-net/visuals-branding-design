@@ -1,0 +1,174 @@
+id: rt-p09-release-links
+title: "RT-P09: Release Links"
+padding:
+  left: 185
+  right: 195
+  top: 64
+  bottom: 68
+
+nodes:
+  ds_pid:
+    col: 2
+    row: 0
+    kind: pid
+    label: "<dataset-pid-uri>"
+    label_pos: W
+  ds_curr:
+    col: 6
+    row: 2
+    kind: version
+    hub: true
+    label: "<dataset-current-uri>"
+    label_pos: N
+    label_dy: 2
+  ds_prev:
+    col: 10
+    row: 4
+    kind: version
+    label: "<dataset-previous-uri>"
+    label_pos: S
+  ds_hist:
+    col: 12
+    row: 0
+    kind: version
+    label: "<dataset-history-uri>"
+    label_pos: E
+  api_pid:
+    col: 3
+    row: 6
+    kind: pid
+    label: "<api-pid-uri>"
+    label_pos: W
+  api_curr:
+    col: 8
+    row: 6
+    kind: api
+    hub: true
+    label: "<api-current-uri>"
+    label_pos: E
+  prof_pid:
+    col: 2
+    row: 10
+    kind: pid
+    label: "<profile-pid-uri>"
+    label_pos: W
+  prof_curr:
+    col: 6
+    row: 10
+    kind: profile
+    hub: true
+    label: "<profile-current-uri>"
+    label_pos: S
+    label_dy: -2
+  prof_prev:
+    col: 11
+    row: 12
+    kind: profile
+    label: "<profile-previous-uri>"
+    label_pos: S
+
+edges:
+  - from: ds_pid
+    to: ds_curr
+    rel: "rel=latest-version"
+    family: lifecycle
+    style: declared
+    route: [[5, 0]]
+    lane: 0.5
+    label_seg: 0
+    label_side: bottom
+    label_offset: 12
+  - from: ds_curr
+    to: ds_prev
+    rel: "rel=predecessor-version"
+    family: lifecycle
+    style: declared
+    route: [[9, 2]]
+    lane: 0.65
+    label_seg: 0
+    label_t: 0.68
+    label_dx: 12
+    label_side: bottom
+    label_offset: 12
+  - from: ds_pid
+    to: ds_hist
+    rel: "rel=version-history"
+    family: lifecycle
+    style: declared
+    lane: -0.5
+    label_side: top
+    label_offset: 12
+  - from: ds_curr
+    to: ds_hist
+    rel: "rel=version-history"
+    family: lifecycle
+    style: declared
+    route: [[11, 2]]
+    lane: -0.5
+    label_seg: 0
+    label_side: top
+    label_t: 0.62
+    label_offset: 12
+  - from: ds_prev
+    to: ds_hist
+    rel: "rel=version-history"
+    family: lifecycle
+    style: declared
+    label_side: right
+    label_offset: 13
+  - from: api_pid
+    to: api_curr
+    rel: "rel=latest-version"
+    family: lifecycle
+    style: declared
+    label_side: bottom
+    label_offset: 12
+  - from: api_curr
+    to: ds_curr
+    rel: "rel=cite-as"
+    family: identity
+    style: declared
+    label_side: right
+    label_offset: 13
+  - from: api_curr
+    to: prof_curr
+    rel: "rel=profile"
+    family: conformity
+    style: declared
+    label_side: right
+    label_offset: 13
+  - from: prof_pid
+    to: prof_curr
+    rel: "rel=latest-version"
+    family: lifecycle
+    style: declared
+    lane: -0.95
+    label_side: top
+    label_offset: 12
+  - from: prof_curr
+    to: prof_pid
+    rel: "rel=schema:hasPart"
+    family: conformity
+    style: declared
+    lane: -0.95
+    label_side: bottom
+    label_offset: 12
+  - from: prof_curr
+    to: prof_prev
+    rel: "rel=predecessor-version"
+    family: lifecycle
+    style: declared
+    route: [[10, 10]]
+    label_seg: 0
+    label_side: top
+    label_offset: 12
+  - from: prof_prev
+    to: prof_pid
+    rel: "rel=schema:hasPart"
+    family: conformity
+    style: declared
+    route: [[3, 12]]
+    label_seg: 0
+    label_side: bottom
+    label_t: 0.45
+    label_offset: 12

@@ -10,13 +10,14 @@ Before modifying visual assets, generators, or documentation, read:
 
 1. [`logo/DESIGN.md`](logo/DESIGN.md): Conceptual rationale, Bruges bobbin-lace grammar, responsive LOD specification, and asset inventory.
 2. [`slideware/DESIGN.md`](slideware/DESIGN.md): Slideware background tiling invariants, blank lace medallion, and stacked wordmark specifications.
-3. [`.agents/rules/00-visual-branding-policy.md`](.agents/rules/00-visual-branding-policy.md): Repository writing style, provenance rules, transparency standards, and verification gates.
+3. [`cartography/DESIGN.md`](cartography/DESIGN.md): 60-degree hex-lace transit cartography architecture, semantic link families, station icons, and YAML map schema.
+4. [`.agents/rules/00-visual-branding-policy.md`](.agents/rules/00-visual-branding-policy.md): Repository writing style, provenance rules, transparency standards, and verification gates.
 
 ---
 
 ## 2. Core Principles
 
-- **Code-First Reproducible Masters:** Vector assets are generated deterministically from Python source (`lace_core.py`, `lace_font.py`, `logo/generate_logo.py`, `slideware/generate_slideware.py`) rather than hand-edited in binary exports. Never edit generated `.svg`, `.png`, or `.ico` files directly without updating the generator.
+- **Code-First Reproducible Masters:** Vector assets are generated deterministically from Python source (`lace_core.py`, `lace_font.py`, `logo/generate_logo.py`, `slideware/generate_slideware.py`, `cartography/render_map.py`) rather than hand-edited in binary exports. Never edit generated `.svg`, `.png`, `.ico`, or exported `cartography/icons.json` files directly without updating the generator.
 - **Zero Scraped Third-Party Media:** Never commit collected reference photos, stock imagery, or unattributed third-party graphics. Document visual inspiration textually in `DESIGN.md` with clear provenance.
 - **True Transparency & Mask Safety:** Knockouts and cloth-stitch perforations must use SVG `<mask>` (`#ffffff` visible, `#000000` cutout), never opaque background-colored fills. Mask fill colors (`#ffffff` / `#000000`) must remain invariant even in `-inverse` or `prefers-color-scheme: dark` SVG outputs.
 - **English & Peer Tone:** All committed documentation, skills, rules, HTML previews, and code comments must be written in factual, concise English with zero marketing hyperbole or AI fluff.
@@ -25,13 +26,13 @@ Before modifying visual assets, generators, or documentation, read:
 
 ## 3. Mandatory Verification Before Completion
 
-Whenever `lace_core.py`, `lace_font.py`, `logo/generate_logo.py`, `logo/preview.html`, `slideware/generate_slideware.py`, or `slideware/preview.html` is modified:
+Whenever `lace_core.py`, `lace_font.py`, `logo/generate_logo.py`, `logo/preview.html`, `slideware/generate_slideware.py`, `slideware/preview.html`, `cartography/tokens.json`, `cartography/icons.py`, `cartography/render_map.py`, `cartography/maps/*.map.yaml`, or `cartography/preview.html` is modified:
 
 1. Regenerate all vector and raster outputs:
    ```bash
-   python3 logo/generate_logo.py && python3 slideware/generate_slideware.py
+   python3 logo/generate_logo.py && python3 slideware/generate_slideware.py && python3 cartography/render_map.py
    ```
-2. Visually inspect the rendered PNG exports (`logo/png/*.png`, `logo/apple-touch-icon.png`, `slideware/png/*.png`) and headless browser screenshots of `logo/preview.html` and `slideware/preview.html` on both light and dark surfaces.
+2. Visually inspect the rendered PNG exports (`logo/png/*.png`, `logo/apple-touch-icon.png`, `slideware/png/*.png`, `cartography/png/*.png`) and headless browser screenshots of `logo/preview.html`, `slideware/preview.html`, and `cartography/preview.html` on both light and dark surfaces.
 
 ---
 

@@ -1,0 +1,67 @@
+id: rt-p03-content-negotiation-menu
+title: "RT-P03: Content Negotiation Menu"
+padding:
+  left: 165
+  right: 195
+  top: 68
+  bottom: 72
+
+nodes:
+  concept:
+    col: 2
+    row: 1
+    kind: concept
+    hub: true
+    badge: "1"
+    label: "<concept-uri>"
+    label_pos: W
+  variant:
+    col: 6
+    row: 1
+    kind: representation
+    badge: "1..N"
+    label: "<representation-\nvariantN-uri>"
+    label_pos: E
+  linkset:
+    col: 4
+    row: 5
+    kind: linkset
+    label: "<variant-menu-linkset-uri>"
+    label_pos: S
+
+edges:
+  - from: concept
+    to: variant
+    rel: "HTTP 303 Location: ..."
+    family: transport
+    style: transport
+    route: [[3, 0], [6, 0]]
+    label_seg: 1
+    label_side: top
+    label_offset: 13
+  - from: concept
+    to: variant
+    rel: "rel=alternate; ..."
+    family: conneg
+    lane: -0.95
+    label_side: top
+    label_offset: 12
+  - from: variant
+    to: concept
+    rel: "rel=self"
+    family: identity
+    lane: -0.95
+    label_side: bottom
+    label_offset: 12
+  - from: concept
+    to: linkset
+    rel: "rel=linkset"
+    family: discovery
+    label_side: left
+    label_offset: 14
+  - from: variant
+    to: linkset
+    rel: "rel=linkset"
+    family: discovery
+    label_side: right
+    label_offset: 14

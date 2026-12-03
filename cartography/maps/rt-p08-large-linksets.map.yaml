@@ -1,0 +1,102 @@
+id: rt-p08-large-linksets
+title: "RT-P08: Large Linksets"
+padding:
+  left: 205
+  right: 110
+  top: 58
+  bottom: 58
+
+nodes:
+  resource:
+    col: 2
+    row: 0
+    kind: resource
+    label: "<resource-uri>"
+    label_pos: W
+  master:
+    col: 6
+    row: 2
+    kind: linkset
+    hub: true
+    label: "<master-linkset-uri>"
+    label_pos: W
+  child01:
+    col: 6
+    row: 6
+    kind: linkset
+    label: "<child01-linkset-uri>"
+    label_pos: W
+  child02:
+    col: 6
+    row: 10
+    kind: linkset
+    label: "<child02-linkset-uri>"
+    label_pos: W
+
+edges:
+  - from: resource
+    to: master
+    rel: "rel=linkset"
+    family: discovery
+    style: declared
+    route: [[5, 0]]
+    lane: 0.6
+    label_seg: 0
+    label_side: bottom
+    label_offset: 12
+  - from: resource
+    to: child01
+    rel: "rel=linkset"
+    family: discovery
+    style: inferred
+    route: [[8, 0], [10, 4], [9, 6]]
+    lane: -0.3
+    label_seg: 1
+    label_side: right
+    label_offset: 12
+  - from: resource
+    to: child02
+    rel: "rel=linkset"
+    family: discovery
+    style: inferred
+    route: [[10, 0], [12, 4], [12, 6], [10, 10]]
+    lane: -1.1
+    label_seg: 1
+    label_side: right
+    label_offset: 12
+  - from: master
+    to: child01
+    rel: "rel=item"
+    family: structure
+    style: declared
+    lane: -0.95
+    label_side: right
+    label_offset: 13
+  - from: child01
+    to: master
+    rel: "rel=collection"
+    family: structure
+    style: declared
+    lane: -0.95
+    label_side: left
+    label_offset: 13
+  - from: master
+    to: child02
+    rel: "rel=item"
+    family: structure
+    style: declared
+    route: [[8, 4], [8, 8]]
+    lane: -0.6
+    label_seg: 1
+    label_side: right
+    label_offset: 13
+  - from: child02
+    to: master
+    rel: "rel=collection"
+    family: structure
+    style: declared
+    route: [[8, 8], [8, 4]]
+    lane: -0.6
+    label_seg: 1
+    label_side: left
+    label_offset: 13

@@ -1,0 +1,61 @@
+id: rt-p01-profile-declaration
+title: "RT-P01: Profile Declaration"
+padding:
+  left: 220
+  right: 95
+  top: 64
+  bottom: 64
+
+nodes:
+  resource:
+    col: 2
+    row: 0
+    kind: resource
+    label: "<resource-uri>"
+    label_pos: W
+  profile:
+    col: 6
+    row: 1
+    kind: profile
+    hub: true
+    label: "<profile-uri>"
+    label_pos: W
+    label_dx: -4
+  prof_type:
+    col: 6
+    row: 5
+    kind: concept
+    label: "<http://www.w3.org/ns/dx/prof/Profile>"
+    label_pos: W
+  prof_desc:
+    col: 6
+    row: 7
+    kind: metadata
+    label: "<profile-description-uri>"
+    label_pos: W
+
+edges:
+  - from: resource
+    to: profile
+    rel: "rel=profile"
+    family: conformity
+    route: [[6, 0]]
+    label_seg: 0
+    label_side: top
+    label_offset: 12
+  - from: profile
+    to: prof_type
+    rel: "rel=type"
+    family: conformity
+    label_side: right
+    label_rotate: true
+    label_offset: 13
+  - from: profile
+    to: prof_desc
+    rel: "rel=describedby"
+    family: description
+    route: [[8, 1], [10, 4], [8, 7]]
+    label_seg: 1
+    label_side: right
+    label_rotate: true
+    label_offset: 13

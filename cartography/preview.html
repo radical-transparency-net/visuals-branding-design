@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radical Transparency — 60° Hex-Lace Transit Cartography Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="../logo/favicon.svg" />
+  <style>
+    :root {
+      --page-bg: #f8f9ff;
+      --panel-bg: #ffffff;
+      --ink: #0b1c30;
+      --muted: #455264;
+      --border: #d3e4fe;
+      --accent: #0051d5;
+      --legacy-bg: #ffffff;
+    }
+
+    body[data-surface="white"] {
+      --page-bg: #ffffff;
+      --panel-bg: #f8f9ff;
+      --ink: #0b1c30;
+      --muted: #455264;
+      --border: #d3e4fe;
+      --legacy-bg: #ffffff;
+    }
+
+    body[data-surface="rt-light"] {
+      --page-bg: #f8f9ff;
+      --panel-bg: #ffffff;
+      --ink: #0b1c30;
+      --muted: #455264;
+      --border: #d3e4fe;
+      --legacy-bg: #ffffff;
+    }
+
+    body[data-surface="rt-navy"] {
+      --page-bg: #0b1c30;
+      --panel-bg: #10243d;
+      --ink: #eef4ff;
+      --muted: #9db0ca;
+      --border: #253d5c;
+      --legacy-bg: #f8f9ff;
+    }
+
+    body[data-surface="black"] {
+      --page-bg: #000000;
+      --panel-bg: #0b1c30;
+      --ink: #eef4ff;
+      --muted: #9db0ca;
+      --border: #253d5c;
+      --legacy-bg: #f8f9ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .wrap {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0 0 0.35rem 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+      max-width: 90ch;
+    }
+
+    .controls {
+      position: sticky;
+      top: 0.75rem;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.8rem 1.2rem;
+      margin-bottom: 1.75rem;
+      box-shadow: 0 6px 24px rgba(11, 28, 48, 0.08);
+    }
+
+    .surface-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .surface-buttons span {
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-right: 0.35rem;
+    }
+
+    button.surf-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.surf-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .meta-note {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    section {
+      margin-bottom: 2.25rem;
+    }
+
+    section h2 {
+      margin: 0 0 0.75rem 0;
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem;
+    }
+
+    .card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    .pattern-pair {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.78fr) minmax(420px, 1.22fr);
+      gap: 1.15rem;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .pattern-pair {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .pane-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .pane-head code {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.75rem;
+      text-transform: none;
+      font-weight: 500;
+    }
+
+    .legacy-frame {
+      background: var(--legacy-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+
+    .pattern-title {
+      margin: 0 0 0.85rem 0;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .tag {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.74rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+
+<body data-surface="rt-light">
+  <div class="wrap">
+    <header>
+      <p style="margin: 0 0 0.4rem 0; font-size: 0.85rem;"><a href="../index.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">&larr; Visuals Index</a></p>
+      <h1>60° Hex-Lace Transit Cartography — Pattern Suite Workbench</h1>
+      <p class="subtitle">
+        Deterministic Bruges <em>tullegrond</em> hex-grid cartography combining a ghosted lace lattice backdrop, 60°/0°/90° color-coded link-relation tracks with grid-rhythmic directional chevrons, and 14 hexagonal station icons across RT-P01–RT-P09.
+      </p>
+    </header>
+
+    <div class="controls">
+      <div class="surface-buttons" role="group" aria-label="Surface theme">
+        <span>Preview Surface:</span>
+        <button class="surf-btn" data-surface="white" data-theme="light">White (#ffffff)</button>
+        <button class="surf-btn active" data-surface="rt-light" data-theme="light">RT Light (#f8f9ff)</button>
+        <button class="surf-btn" data-surface="rt-navy" data-theme="dark">RT Navy (#0b1c30)</button>
+        <button class="surf-btn" data-surface="black" data-theme="dark">Black (#000000)</button>
+      </div>
+      <div class="meta-note">tokens.json v1.0.0 · icons.json (14 kinds) · odd-r grid r=26</div>
+    </div>
+
+    <section>
+      <h2>Master Cartography Legend</h2>
+      <div class="card">
+        <img class="theme-svg" data-stem="rt-cartography-legend" src="svg/rt-cartography-legend.svg" alt="Master Cartography Legend" />
+      </div>
+    </section>
+
+    <section>
+      <h2>Pattern Comparison (RT-P01 – RT-P09: Legacy vs. 60° Hex-Lace Maps)</h2>
+      <div class="compare-grid" id="pattern-grid"></div>
+    </section>
+
+    <footer>
+      Note: <code>RT-P10 (Detached Local Storage)</code> lives outside the addressable web graph and is intentionally excluded from the web hex-lace transit system.
+    </footer>
+  </div>
+
+  <script>
+    const PATTERNS = [
+      ["rt-p01-profile-declaration", "RT-P01: Profile Declaration"],
+      ["rt-p02-profile-composition", "RT-P02: Profile Composition"],
+      ["rt-p03-content-negotiation-menu", "RT-P03: Content Negotiation Menu"],
+      ["rt-p04-no-landing-page-solution", "RT-P04: No Landing Page Solution"],
+      ["rt-p05-subsetting-api", "RT-P05: Subsetting API"],
+      ["rt-p06-hostwide-discovery", "RT-P06: Host-wide Discovery"],
+      ["rt-p07-catalog-assistance", "RT-P07: Catalog Assistance"],
+      ["rt-p08-large-linksets", "RT-P08: Large Linksets"],
+      ["rt-p09-release-links", "RT-P09: Release Links"]
+    ];
+
+    const grid = document.getElementById("pattern-grid");
+    grid.innerHTML = PATTERNS.map(([stem, title]) => `
+      <article class="card">
+        <h3 class="pattern-title">${title} <span class="tag">maps/${stem}.map.yaml</span></h3>
+        <div class="pattern-pair">
+          <div class="pane">
+            <div class="pane-head"><span>Before (Legacy)</span><code>../../spec-linkset-usage-patterns/${stem}.svg</code></div>
+            <div class="legacy-frame">
+              <img src="../../spec-linkset-usage-patterns/${stem}.svg" alt="Legacy ${title}" />
+            </div>
+          </div>
+          <div class="pane">
+            <div class="pane-head"><span>After (Hex-Lace)</span><code>svg/${stem}.svg</code></div>
+            <img class="theme-svg" data-stem="${stem}" src="svg/${stem}.svg" alt="Hex-Lace ${title}" />
+          </div>
+        </div>
+      </article>
+    `).join("");
+
+    const buttons = document.querySelectorAll("button.surf-btn");
+    const themeImgs = document.querySelectorAll("img.theme-svg");
+
+    function setSurface(surface, theme) {
+      document.body.setAttribute("data-surface", surface);
+      buttons.forEach((b) => b.classList.toggle("active", b.dataset.surface === surface));
+      const suffix = theme === "dark" ? "-inverse" : "";
+      themeImgs.forEach((img) => {
+        const stem = img.dataset.stem;
+        img.src = `svg/${stem}${suffix}.svg`;
+      });
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => setSurface(btn.dataset.surface, btn.dataset.theme));
+    });
+  </script>
+</body>
+
+</html>

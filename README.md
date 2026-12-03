@@ -8,6 +8,8 @@ Canonical visual identity assets, procedural generators, design specifications, 
 
 ```text
 visuals-branding-design/
+├── .nojekyll                  # Serve static HTML/SVG/PNG/JSON directly on GitHub Pages
+├── index.html                 # Static GitHub Pages landing index linking all asset suites
 ├── AGENTS.md                  # Authoritative AI agent directives
 ├── CLAUDE.md                  # Pointer to AGENTS.md for Claude Code
 ├── GEMINI.md                  # Pointer to AGENTS.md for Gemini CLI
@@ -33,6 +35,16 @@ visuals-branding-design/
     ├── preview.html           # Interactive slideware, seam-tile & corner-drape workbench
     ├── svg/                   # Monochrome light & -inverse transparent SVGs
     └── png/                   # High-resolution transparent PNG exports
+└── cartography/
+    ├── DESIGN.md              # 60-degree hex-lace transit cartography spec
+    ├── tokens.json            # Shared color, surface, style, and grid tokens
+    ├── icons.py               # 14 geometric station icon definitions
+    ├── icons.json             # Auto-exported JSON icon dictionary
+    ├── render_map.py          # Deterministic light & -inverse SVG/PNG renderer
+    ├── preview.html           # Interactive light/dark & before/after workbench
+    ├── maps/                  # Declarative YAML pattern specifications (*.map.yaml)
+    ├── svg/                   # Generated light & -inverse vector diagrams
+    └── png/                   # Rasterized PNG exports for verification
 ```
 
 ---
@@ -59,11 +71,12 @@ Embed `logo/rt-logo.svg` (or `logo/rt-logo-inverse.svg` on dark surfaces) via `<
 
 ## Regenerating Assets
 
-Requirements: Python 3.9+, `rsvg-convert` (`librsvg2-bin`), and `Pillow` (`PIL`).
+Requirements: Python 3.9+, `PyYAML` (`yaml`), `rsvg-convert` (`librsvg2-bin`), and `Pillow` (`PIL`).
 
 ```bash
 python3 logo/generate_logo.py
 python3 slideware/generate_slideware.py
+python3 cartography/render_map.py
 ```
 
 To regenerate only the SVG masters and static variants without rendering PNG/ICO binaries:
@@ -71,4 +84,5 @@ To regenerate only the SVG masters and static variants without rendering PNG/ICO
 ```bash
 python3 logo/generate_logo.py --svg-only
 python3 slideware/generate_slideware.py --svg-only
+python3 cartography/render_map.py --svg-only
 ```

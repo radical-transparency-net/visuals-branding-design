@@ -1,61 +1,50 @@
+schema: rt-linkmap/v1
 id: rt-p01-profile-declaration
 title: "RT-P01: Profile Declaration"
-padding:
-  left: 220
-  right: 95
-  top: 64
-  bottom: 64
+
+zones:
+  lvl2:
+    shape: hex_hull
+    nodes: [profile, prof_desc]
+    pad: 1.55dx
+    shade: 0
+    label: { text: "@LVL2 :: DESCRIPTION", edge: SW, side: inside }
+  lvl1:
+    shape: hex_hull
+    nodes: [profile, prof_type]
+    pad: 1.1dx
+    shade: 0
+    label: { text: "@LVL1 :: TYPE", edge: NW, side: inside, at: 0.55 }
+  lvl0:
+    shape: hex_hull
+    nodes: [profile, resource]
+    pad: 0.75dx
+    shade: 0
+    label: { text: "@LVL0 :: DECLARATION", edge: SW, side: inside }
 
 nodes:
   resource:
-    col: 2
-    row: 0
-    kind: resource
-    label: "<resource-uri>"
-    label_pos: W
+    at: [-1, 4]
+    type: resource
+    label: { text: "<resource-uri>", pos: W }
   profile:
-    col: 6
-    row: 1
-    kind: profile
-    hub: true
-    label: "<profile-uri>"
-    label_pos: W
-    label_dx: -4
+    at: [4, 4]
+    type: profile+
+    label: { text: "<profile-uri>", pos: E }
   prof_type:
-    col: 6
-    row: 5
-    kind: concept
-    label: "<http://www.w3.org/ns/dx/prof/Profile>"
-    label_pos: W
+    at: [6, 0]
+    type: concept
+    label: { text: "<http://www.w3.org/ns/dx/prof/Profile>", pos: E }
   prof_desc:
-    col: 6
-    row: 7
-    kind: metadata
-    label: "<profile-description-uri>"
-    label_pos: W
+    at: [6, 8]
+    type: metadata
+    label: { text: "<profile-description-uri>", pos: E }
 
 edges:
-  - from: resource
-    to: profile
-    rel: "rel=profile"
-    family: conformity
-    route: [[6, 0]]
-    label_seg: 0
-    label_side: top
-    label_offset: 12
-  - from: profile
-    to: prof_type
-    rel: "rel=type"
-    family: conformity
-    label_side: right
-    label_rotate: true
-    label_offset: 13
-  - from: profile
-    to: prof_desc
-    rel: "rel=describedby"
-    family: description
-    route: [[8, 1], [10, 4], [8, 7]]
-    label_seg: 1
-    label_side: right
-    label_rotate: true
-    label_offset: 13
+  resource->profile: rel/profile
+  profile->prof_type:
+    type: rel/type
+    label: { side: left }
+  profile->prof_desc:
+    type: rel/describedby
+    label: { side: left }

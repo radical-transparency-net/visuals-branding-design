@@ -1,67 +1,67 @@
+schema: rt-linkmap/v1
 id: rt-p03-content-negotiation-menu
 title: "RT-P03: Content Negotiation Menu"
-padding:
-  left: 165
-  right: 195
-  top: 68
-  bottom: 72
 
 nodes:
   concept:
-    col: 2
-    row: 1
-    kind: concept
-    hub: true
-    badge: "1"
-    label: "<concept-uri>"
-    label_pos: W
-  variant:
-    col: 6
-    row: 1
-    kind: representation
-    badge: "1..N"
-    label: "<representation-\nvariantN-uri>"
-    label_pos: E
+    at: [0, 4]
+    type: concept+
+    label: { text: "<concept-uri>", pos: W }
+  variant1:
+    at: [5, 2]
+    type: representation
+    label: { text: "<variant1-uri>", pos: [NE, 0px, 4px] }
+  variant2:
+    at: [6, 4]
+    type: representation
+    label: { text: "<variant2-uri>", pos: [NE, 0px, 4px] }
+  variant3:
+    at: [7, 6]
+    type: representation
+    label: { text: "<variant3-uri>", pos: [SE, 0px, -2px] }
   linkset:
-    col: 4
-    row: 5
-    kind: linkset
-    label: "<variant-menu-linkset-uri>"
-    label_pos: S
+    at: [11, 4]
+    type: linkset
+    label: { text: "<variant-menu-linkset-uri>", pos: E }
 
 edges:
-  - from: concept
-    to: variant
-    rel: "HTTP 303 Location: ..."
-    family: transport
-    style: transport
-    route: [[3, 0], [6, 0]]
-    label_seg: 1
-    label_side: top
-    label_offset: 13
-  - from: concept
-    to: variant
-    rel: "rel=alternate; ..."
-    family: conneg
-    lane: -0.95
-    label_side: top
-    label_offset: 12
-  - from: variant
-    to: concept
-    rel: "rel=self"
-    family: identity
-    lane: -0.95
-    label_side: bottom
-    label_offset: 12
-  - from: concept
-    to: linkset
-    rel: "rel=linkset"
-    family: discovery
-    label_side: left
-    label_offset: 14
-  - from: variant
-    to: linkset
-    rel: "rel=linkset"
-    family: discovery
-    label_side: right
-    label_offset: 14
+  concept->variant1:
+    - type: redirect/303
+      route: [4NE, $, 2E]
+      label: { side: top, offset: 13px }
+    - type: rel/alternate
+      route: [2NE, $]
+      label: { text: "rel=alternate; ...", side: top }
+  variant1->concept:
+    type: rel/self
+    route: [$, 4W]
+    label: { side: bottom }
+  concept->variant2:
+    type: rel/alternate
+    label: false
+  variant2->concept:
+    type: rel/self
+    label: false
+  concept->variant3:
+    type: rel/alternate
+    route: [2SE, $]
+    label: false
+  variant3->concept:
+    type: rel/self
+    route: [$, 6W]
+    label: false
+  variant1->linkset:
+    type: rel/linkset
+    route: [$, 5E]
+    label: { side: bottom, at: 0.55 }
+  variant2->linkset:
+    type: rel/linkset
+    label: false
+  variant3->linkset:
+    type: rel/linkset
+    route: [$, 3E]
+    label: false
+  concept->linkset:
+    type: rel/linkset
+    route: [2S, $, 9E]
+    label: { side: bottom }

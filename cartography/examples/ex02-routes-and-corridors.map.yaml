@@ -1,0 +1,44 @@
+schema: rt-linkmap/v1
+id: ex02-routes-and-corridors
+title: "Example 02: Compass Routes, $ Marker & Corridors"
+
+nodes:
+  hub:
+    at: [0, 4]
+    type: api+
+    label: { text: "<api-uri>", pos: W }
+  spec_a:
+    at: [7, 0]
+    type: metadata
+    label: { text: "<service-desc>", pos: E }
+  spec_b:
+    at: [8, 2]
+    type: metadata
+    label: { text: "<service-doc>", pos: E }
+  catalog:
+    at: [6, 8]
+    type: catalog+
+    label: { text: "<api-catalog>", pos: E }
+
+edges:
+  # List value groups multiple links sharing the same from->to key
+  hub->spec_a:
+    - type: rel/service-desc
+      route: [5E, $]                 # auto-bundled horizontal prefix + '$'
+      label: { side: right }
+    - type: rel/alternate?
+      route: [4NE, $, 5E]            # pure compass steps + '$' on top span
+      label: { text: "rel=alternate (slot 1/2)", side: top }
+      lane: 1/2                      # explicit k/N slot override
+  hub->spec_b:
+    type: rel/service-doc
+    route: [$, 7E]                   # shares horizontal corridor with spec_a
+    label: { side: bottom }
+
+  # Automatic bidirectional pair-lane separation (no manual lane needed)
+  hub->catalog:
+    type: rel/api-catalog
+    route: [[2, 8], $]               # mix absolute [col, row] + '$'
+  catalog->hub:
+    type: rel/item
+    route: [$, [2, 8]]

@@ -1,214 +1,107 @@
+schema: rt-linkmap/v1
 id: rt-p06-hostwide-discovery
 title: "RT-P06: Host-wide Discovery"
-padding:
-  left: 165
-  right: 215
-  top: 64
-  bottom: 64
 
 nodes:
-  hostname:
-    col: 2
-    row: 0
-    kind: robots
-    label: "<http://hostname/>"
-    label_pos: W
   any_res:
-    col: 10
-    row: 0
-    kind: resource
-    label: "</**/any-resource>"
-    label_pos: E
+    at: [0, 0]
+    type: resource
+    label: { text: "</**/any-resource>", pos: W }
+  hostname:
+    at: [5, 0]
+    type: robots
+    label: { text: "<http://hostname/>", pos: E }
   robots_txt:
-    col: 2
-    row: 2
-    kind: robots
-    label: "</robots.txt>"
-    label_pos: W
+    at: [5, 2]
+    type: robots
+    label: { text: "</robots.txt>", pos: NW }
   sm1:
-    col: 4
-    row: 4
-    kind: sitemap
+    at: [3, 4]
+    type: sitemap
   sm2:
-    col: 6
-    row: 4
-    kind: sitemap
+    at: [5, 4]
+    type: sitemap
   sm3:
-    col: 8
-    row: 4
-    kind: sitemap
-    label: "</**/some-sitemap.xml>"
-    label_pos: E
+    at: [7, 4]
+    type: sitemap
+    label: { text: "</**/some-sitemap.xml>", pos: E }
   res1:
-    col: 3
-    row: 8
-    kind: resource
+    at: [2, 6]
+    type: resource
   res2:
-    col: 5
-    row: 8
-    kind: resource
+    at: [4, 6]
+    type: resource
   res3:
-    col: 7
-    row: 8
-    kind: resource
+    at: [6, 6]
+    type: resource
   res4:
-    col: 9
-    row: 8
-    kind: resource
-    label: "</**/some-resource>"
-    label_pos: E
+    at: [8, 6]
+    type: resource
+    label: { text: "</**/some-resource>", pos: E }
   lnk1:
-    col: 2
-    row: 12
-    kind: metadata
+    at: [0, 10]
+    type: metadata
   lnk2:
-    col: 4
-    row: 12
-    kind: metadata
+    at: [4, 10]
+    type: metadata
   lnk3:
-    col: 6
-    row: 12
-    kind: metadata
+    at: [6, 10]
+    type: metadata
   lnk4:
-    col: 8
-    row: 12
-    kind: metadata
+    at: [8, 10]
+    type: metadata
   lnk5:
-    col: 10
-    row: 12
-    kind: metadata
-    label: "< ... >"
-    label_pos: E
+    at: [10, 10]
+    type: metadata
+    label: { text: "< ... >", pos: E }
 
 edges:
-  - from: any_res
-    to: hostname
-    rel: "derived /robots.txt"
-    family: transport
-    style: transport
-    label_side: top
-    label_offset: 12
-  - from: hostname
-    to: robots_txt
-    rel: ""
-    family: transport
-    style: transport
-  - from: robots_txt
-    to: sm1
-    rel: "Sitemap:"
-    family: transport
-    style: transport
-    route: [[2, 4]]
-    label_seg: 0
-    label_side: left
-    label_offset: 16
-  - from: robots_txt
-    to: sm2
-    rel: ""
-    family: transport
-    style: transport
-    route: [[5, 2]]
-    lane: 0.35
-  - from: robots_txt
-    to: sm3
-    rel: ""
-    family: transport
-    style: transport
-    route: [[7, 2]]
-    lane: -0.35
-  - from: sm1
-    to: res1
-    rel: "<loc>"
-    family: transport
-    style: transport
-    route: [[3, 6]]
-    label_seg: 1
-    label_t: 0.38
-    label_side: left
-    label_offset: 12
-  - from: sm1
-    to: res2
-    rel: ""
-    family: transport
-    style: transport
-    route: [[5, 6]]
-  - from: sm2
-    to: res2
-    rel: ""
-    family: transport
-    style: transport
-    route: [[6, 6]]
-  - from: sm2
-    to: res3
-    rel: "<loc>"
-    family: transport
-    style: transport
-    route: [[7, 6]]
-    label_seg: 1
-    label_t: 0.38
-    label_side: left
-    label_offset: 12
-  - from: sm3
-    to: res3
-    rel: ""
-    family: transport
-    style: transport
-    route: [[8, 6]]
-  - from: sm3
-    to: res4
-    rel: "<loc>"
-    family: transport
-    style: transport
-    route: [[9, 6]]
-    label_seg: 1
-    label_t: 0.38
-    label_side: right
-    label_offset: 12
-  - from: res1
-    to: lnk1
-    rel: 'rs:ln rel="*"'
-    family: discovery
-    style: declared
-    route: [[2, 10]]
-    label_seg: 0
-    label_side: left
-    label_offset: 13
-  - from: res1
-    to: lnk2
-    rel: ""
-    family: discovery
-    style: declared
-    route: [[4, 10]]
-  - from: res2
-    to: lnk2
-    rel: ""
-    family: discovery
-    style: declared
-    route: [[5, 10]]
-  - from: res3
-    to: lnk2
-    rel: ""
-    family: discovery
-    style: declared
-    route: [[5, 12]]
-  - from: res4
-    to: lnk3
-    rel: ""
-    family: discovery
-    style: declared
-    route: [[7, 12]]
-  - from: res4
-    to: lnk4
-    rel: ""
-    family: discovery
-    style: declared
-    route: [[8, 10]]
-  - from: res4
-    to: lnk5
-    rel: 'rs:ln rel="*"'
-    family: discovery
-    style: declared
-    route: [[10, 10]]
-    label_seg: 0
-    label_side: right
-    label_offset: 13
+  any_res->hostname: robots/derived
+  hostname->robots_txt: robots
+  robots_txt->sm1:
+    type: robots/sitemap
+    route: [1W, $]
+    label: { side: left, offset: 13px }
+  robots_txt->sm2: robots
+  robots_txt->sm3:
+    type: robots
+    route: [1E]
+  sm1->res1:
+    type: sitemap/loc
+    label: { side: left, offset: 12px }
+  sm1->res2:
+    type: sitemap/loc
+    label: false
+  sm2->res2:
+    type: sitemap/loc
+    label: false
+  sm2->res3:
+    type: sitemap/loc
+    label: { side: left, offset: 12px }
+  sm3->res3:
+    type: sitemap/loc
+    label: false
+  sm3->res4:
+    type: sitemap/loc
+    label: { side: right, offset: 12px }
+  res1->lnk1:
+    type: rs/ln
+    label: { side: left, offset: 13px }
+  res1->lnk2:
+    type: rs/ln
+    label: false
+  res2->lnk2:
+    type: rs/ln
+    label: false
+  res3->lnk2:
+    type: rs/ln
+    label: false
+  res4->lnk3:
+    type: rs/ln
+    label: false
+  res4->lnk4:
+    type: rs/ln
+    label: false
+  res4->lnk5:
+    type: rs/ln
+    label: { side: right, offset: 13px }

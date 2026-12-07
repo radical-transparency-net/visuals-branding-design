@@ -1,147 +1,75 @@
+schema: rt-linkmap/v1
 id: rt-p05-subsetting-api
 title: "RT-P05: Subsetting API"
-padding:
-  left: 110
-  right: 175
-  top: 64
-  bottom: 68
 
 nodes:
-  fragment:
-    col: 6
-    row: 0
-    kind: subset
-    label: "<fragment-api-uri>"
-    label_pos: N
-  base_api:
-    col: 4
-    row: 4
-    kind: api
-    hub: true
-    label: "<base-api-uri>"
-    label_pos: W
   dataset_pid:
-    col: 10
-    row: 4
-    kind: pid
-    label: "<dataset-pid-uri>"
-    label_pos: E
+    at: [0, 4]
+    type: pid
+    label: { text: "<dataset-pid-uri>", pos: W }
+  base_api:
+    at: [4, 4]
+    type: api+
+    label: { text: "<base-api-uri>", pos: NW }
+  fragment:
+    at: [2, 8]
+    type: subset
+    label: { text: "<fragment-api-uri>", pos: S }
   api_catalog:
-    col: 10
-    row: 8
-    kind: catalog
-    hub: true
-    label: "<api-catalog-uri>"
-    label_pos: E
+    at: [6, 8]
+    type: catalog+
+    label: { text: "<api-catalog-uri>", pos: S }
   svc_desc:
-    col: 0
-    row: 6
-    kind: metadata
+    at: [9, 3]
+    type: metadata
+    label: { text: "<...>", pos: E }
   svc_doc:
-    col: 0
-    row: 8
-    kind: metadata
+    at: [10, 4]
+    type: metadata
+    label: { text: "<...>", pos: E }
   svc_meta:
-    col: 0
-    row: 10
-    kind: metadata
+    at: [10, 5]
+    type: metadata
+    label: { text: "<...>", pos: E }
   svc_status:
-    col: 0
-    row: 12
-    kind: metadata
-    label: "<...>"
-    label_pos: S
+    at: [11, 6]
+    type: metadata
+    label: { text: "<...>", pos: E }
 
 edges:
-  - from: fragment
-    to: base_api
-    rel: "rel=collection"
-    family: structure
-    style: declared
-    label_side: left
-    label_offset: 13
-  - from: fragment
-    to: dataset_pid
-    rel: "rel=cite-as"
-    family: identity
-    style: declared
-    route: [[8, 0]]
-    label_seg: 1
-    label_side: right
-    label_offset: 13
-  - from: base_api
-    to: dataset_pid
-    rel: "rel=cite-as"
-    family: identity
-    style: declared
-    label_t: 0.36
-    label_side: top
-    label_offset: 12
-  - from: fragment
-    to: api_catalog
-    rel: "rel=api-catalog"
-    family: discovery
-    style: declared
-    label_t: 0.72
-    label_side: left
-    label_offset: 13
-  - from: base_api
-    to: api_catalog
-    rel: "rel=api-catalog"
-    family: discovery
-    style: declared
-    route: [[6, 8]]
-    lane: -0.95
-    label_seg: 1
-    label_side: top
-    label_offset: 12
-  - from: api_catalog
-    to: base_api
-    rel: "rel=item"
-    family: structure
-    style: declared
-    route: [[6, 8]]
-    lane: -0.95
-    label_seg: 1
-    label_side: bottom
-    label_offset: 12
-  - from: base_api
-    to: svc_desc
-    rel: "rel=service-desc"
-    family: description
-    style: declared
-    route: [[4, 6]]
-    lane: 0.6
-    label_seg: 1
-    label_side: top
-    label_offset: 11
-  - from: base_api
-    to: svc_doc
-    rel: "rel=service-doc"
-    family: description
-    style: declared
-    route: [[4, 8]]
-    lane: 0.2
-    label_seg: 1
-    label_side: top
-    label_offset: 11
-  - from: base_api
-    to: svc_meta
-    rel: "rel=service-meta"
-    family: description
-    style: declared
-    route: [[4, 10]]
-    lane: -0.2
-    label_seg: 1
-    label_side: top
-    label_offset: 11
-  - from: base_api
-    to: svc_status
-    rel: "rel=status"
-    family: description
-    style: declared
-    route: [[4, 12]]
-    lane: -0.6
-    label_seg: 1
-    label_side: top
-    label_offset: 11
+  fragment->base_api:
+    type: rel/collection
+    label: { side: left, offset: 13px }
+  base_api->dataset_pid:
+    type: rel/cite-as
+    label: { side: bottom, offset: 12px }
+  fragment->dataset_pid:
+    type: rel/cite-as
+    label: { side: left, offset: 13px }
+  fragment->api_catalog:
+    type: rel/api-catalog
+    label: { side: bottom, offset: 13px }
+  base_api->api_catalog:
+    type: rel/api-catalog
+    label: { offset: 13px }
+  api_catalog->base_api:
+    type: rel/item
+    label: { offset: 13px }
+  base_api->svc_desc:
+    type: rel/service-desc
+    route: [1NE, $]
+    label: { side: top, offset: 11px }
+  base_api->svc_doc:
+    type: rel/service-doc
+    lane: 1/3
+    label: { side: top, at: 0.65, offset: 11px }
+  base_api->svc_meta:
+    type: rel/service-meta
+    route: [2E, 1SE, $]
+    lane: 2/3
+    label: { side: top, offset: 11px }
+  base_api->svc_status:
+    type: rel/status
+    route: [1E, 2SE, $]
+    lane: 3/3
+    label: { side: bottom, offset: 11px }

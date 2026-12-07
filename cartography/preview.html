@@ -10,6 +10,7 @@
     :root {
       --page-bg: #f8f9ff;
       --panel-bg: #ffffff;
+      --code-bg: #f1f4fb;
       --ink: #0b1c30;
       --muted: #455264;
       --border: #d3e4fe;
@@ -20,6 +21,7 @@
     body[data-surface="white"] {
       --page-bg: #ffffff;
       --panel-bg: #f8f9ff;
+      --code-bg: #f1f4fb;
       --ink: #0b1c30;
       --muted: #455264;
       --border: #d3e4fe;
@@ -29,6 +31,7 @@
     body[data-surface="rt-light"] {
       --page-bg: #f8f9ff;
       --panel-bg: #ffffff;
+      --code-bg: #f1f4fb;
       --ink: #0b1c30;
       --muted: #455264;
       --border: #d3e4fe;
@@ -38,6 +41,7 @@
     body[data-surface="rt-navy"] {
       --page-bg: #0b1c30;
       --panel-bg: #10243d;
+      --code-bg: #081526;
       --ink: #eef4ff;
       --muted: #9db0ca;
       --border: #253d5c;
@@ -47,6 +51,7 @@
     body[data-surface="black"] {
       --page-bg: #000000;
       --panel-bg: #0b1c30;
+      --code-bg: #060f1c;
       --ink: #eef4ff;
       --muted: #9db0ca;
       --border: #253d5c;
@@ -88,7 +93,7 @@
       margin: 0;
       color: var(--muted);
       font-size: 0.94rem;
-      max-width: 90ch;
+      max-width: 92ch;
     }
 
     .controls {
@@ -146,13 +151,19 @@
     }
 
     section {
-      margin-bottom: 2.25rem;
+      margin-bottom: 2.5rem;
     }
 
     section h2 {
-      margin: 0 0 0.75rem 0;
-      font-size: 1.15rem;
+      margin: 0 0 0.4rem 0;
+      font-size: 1.2rem;
       letter-spacing: -0.01em;
+    }
+
+    .section-desc {
+      margin: 0 0 1rem 0;
+      color: var(--muted);
+      font-size: 0.9rem;
     }
 
     .card {
@@ -175,6 +186,13 @@
       gap: 1.5rem;
     }
 
+    .example-pair {
+      display: grid;
+      grid-template-columns: minmax(300px, 0.92fr) minmax(360px, 1.08fr);
+      gap: 1.15rem;
+      align-items: start;
+    }
+
     .pattern-pair {
       display: grid;
       grid-template-columns: minmax(280px, 0.78fr) minmax(420px, 1.22fr);
@@ -183,6 +201,7 @@
     }
 
     @media (max-width: 960px) {
+      .example-pair,
       .pattern-pair {
         grid-template-columns: 1fr;
       }
@@ -219,10 +238,42 @@
       padding: 0.75rem;
     }
 
+    pre.yaml-code {
+      margin: 0;
+      padding: 0.9rem 1rem;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.76rem;
+      line-height: 1.48;
+      overflow-x: auto;
+      color: var(--ink);
+    }
+
+    details.yaml-drawer {
+      margin-top: 0.9rem;
+      border-top: 1px solid var(--border);
+      padding-top: 0.7rem;
+    }
+
+    details.yaml-drawer summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+    }
+
+    details.yaml-drawer pre.yaml-code {
+      margin-top: 0.65rem;
+    }
+
     .pattern-title {
       margin: 0 0 0.85rem 0;
       font-size: 1rem;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.65rem;
     }
@@ -250,9 +301,9 @@
   <div class="wrap">
     <header>
       <p style="margin: 0 0 0.4rem 0; font-size: 0.85rem;"><a href="../index.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">&larr; Visuals Index</a></p>
-      <h1>60° Hex-Lace Transit Cartography — Pattern Suite Workbench</h1>
+      <h1>60° Hex-Lace Transit Cartography — Pattern Suite &amp; YAML Showcase</h1>
       <p class="subtitle">
-        Deterministic Bruges <em>tullegrond</em> hex-grid cartography combining a ghosted lace lattice backdrop, 60°/0°/90° color-coded link-relation tracks with grid-rhythmic directional chevrons, and 14 hexagonal station icons across RT-P01–RT-P09.
+        Deterministic Bruges <em>tullegrond</em> hex-grid cartography combining a ghosted lace lattice backdrop, 60°/0°/90° color-coded link-relation tracks with grid-rhythmic directional chevrons, and 13 hexagonal resource types (+ <code>type+</code>/<code>type-</code> modifiers) across RT-P01–RT-P09.
       </p>
     </header>
 
@@ -264,7 +315,7 @@
         <button class="surf-btn" data-surface="rt-navy" data-theme="dark">RT Navy (#0b1c30)</button>
         <button class="surf-btn" data-surface="black" data-theme="dark">Black (#000000)</button>
       </div>
-      <div class="meta-note">tokens.json v1.0.0 · icons.json (14 kinds) · odd-r grid r=26</div>
+      <div class="meta-note">tokens.json v1.1.0 · icons.json (13 types) · rt-linkmap/v1</div>
     </div>
 
     <section>
@@ -275,16 +326,174 @@
     </section>
 
     <section>
+      <h2>YAML Language Showcase (<code>rt-linkmap/v1</code>)</h2>
+      <p class="section-desc">
+        Didactic examples covering canonical mappings, <code>+</code>/<code>-</code>/<code>?</code> style modifiers, compass routes with inline <code>$</code> label markers, automatic corridor bundling, nested honeycomb zones, and <code>px</code>/<code>dx</code> units (<a href="SCHEMA.md" style="color: var(--accent);">SCHEMA.md</a>).
+      </p>
+      <div class="compare-grid" id="example-grid"></div>
+    </section>
+
+    <section>
       <h2>Pattern Comparison (RT-P01 – RT-P09: Legacy vs. 60° Hex-Lace Maps)</h2>
+      <p class="section-desc">
+        Each pattern passes <code>rt-plot check --strict</code> (0 off-lattice segments, 0 crossings, 0 label overlaps). Expand any card to inspect its <code>rt-linkmap/v1</code> YAML source.
+      </p>
       <div class="compare-grid" id="pattern-grid"></div>
     </section>
 
     <footer>
-      Note: <code>RT-P10 (Detached Local Storage)</code> lives outside the addressable web graph and is intentionally excluded from the web hex-lace transit system.
+      Note: <code>RT-P10 (Detached Local Storage)</code> lives outside the addressable web graph, and architecture/UML overview diagrams use separate non-hex grammars (see <code>cartography/DESIGN.md</code>).
     </footer>
   </div>
 
   <script>
+    const EXAMPLES = [
+      {
+        stem: "ex01-basics-and-modifiers",
+        title: "Example 01: Basics, Style Modifiers & Labels",
+        summary: "Node/edge mappings, +/-/? modifiers, params, and label shorthand vs structured pos/align",
+        yaml: `schema: rt-linkmap/v1
+id: ex01-basics-and-modifiers
+title: "Example 01: Basics, Style Modifiers & Labels"
+
+nodes:
+  doc:
+    at: [0, 4]
+    type: resource
+    label: "<resource-uri>"          # shorthand defaults to pos: N
+  hub:
+    at: [4, 4]
+    type: profile+                   # '+' renders an interchange hub
+    label:
+      text: "<profile-uri>"
+      pos: [SE, 2px, 0px]            # compass + fine px nudge
+      align: left
+  old_page:
+    at: [2, 8]
+    type: representation-            # '-' marks a deprecated station
+    label:
+      text: "<retired-landing>"
+      pos: W
+  meta:
+    at: [9, 4]
+    type: metadata
+    label:
+      text: "<metadata-uri>"
+      pos: E
+
+edges:
+  doc->hub: rel/profile              # single-string edge shorthand
+  doc->old_page:
+    type: redirect-                  # '-' marks a deprecated transition
+    label: "«no more»"
+  hub->meta:
+    type: rel/describedby?           # '?' marks an inferred/composed link
+    params: "type=application/ld+json"
+    label: { side: top, offset: 17px }`
+      },
+      {
+        stem: "ex02-routes-and-corridors",
+        title: "Example 02: Compass Routes, $ Marker & Corridors",
+        summary: "Compass steps (4NE, 5E), inline $ label anchor, list edges, auto corridor bundling, and lane: 1/2",
+        yaml: `schema: rt-linkmap/v1
+id: ex02-routes-and-corridors
+title: "Example 02: Compass Routes, $ Marker & Corridors"
+
+nodes:
+  hub:
+    at: [0, 4]
+    type: api+
+    label: { text: "<api-uri>", pos: W }
+  spec_a:
+    at: [7, 0]
+    type: metadata
+    label: { text: "<service-desc>", pos: E }
+  spec_b:
+    at: [8, 2]
+    type: metadata
+    label: { text: "<service-doc>", pos: E }
+  catalog:
+    at: [6, 8]
+    type: catalog+
+    label: { text: "<api-catalog>", pos: E }
+
+edges:
+  # List value groups multiple links sharing the same from->to key
+  hub->spec_a:
+    - type: rel/service-desc
+      route: [5E, $]                 # auto-bundled horizontal prefix + '$'
+      label: { side: right }
+    - type: rel/alternate?
+      route: [4NE, $, 5E]            # pure compass steps + '$' on top span
+      label: { text: "rel=alternate (slot 1/2)", side: top }
+      lane: 1/2                      # explicit k/N slot override
+  hub->spec_b:
+    type: rel/service-doc
+    route: [$, 7E]                   # shares horizontal corridor with spec_a
+    label: { side: bottom }
+
+  # Automatic bidirectional pair-lane separation (no manual lane needed)
+  hub->catalog:
+    type: rel/api-catalog
+    route: [[2, 8], $]               # mix absolute [col, row] + '$'
+  catalog->hub:
+    type: rel/item
+    route: [$, [2, 8]]`
+      },
+      {
+        stem: "ex03-zones-and-layout",
+        title: "Example 03: Honeycomb Zones & Layout Controls",
+        summary: "Cumulative hex_hull zones (shade: 0/1), spacing/text_scale, and px/dx margins",
+        yaml: `schema: rt-linkmap/v1
+id: ex03-zones-and-layout
+title: "Example 03: Honeycomb Zones & Layout Controls"
+
+layout:
+  spacing: 1.08                      # 8% airier hex lattice
+  text_scale: 1.05                   # independent label scale factor
+  margin:                            # CSS-like px or dx units
+    top: 42px
+    right: 1dx
+    bottom: 42px
+    left: 1dx
+
+zones:
+  origin_host:
+    shape: hex_hull
+    nodes: [root, api, catalog]
+    pad: 1.4dx
+    shade: 0
+    label: { text: "ORIGIN HOST", edge: NW, side: inside }
+  api_cluster:
+    shape: hex_hull
+    nodes: [api, catalog]
+    pad: 0.85dx
+    shade: 1                         # cumulative shading over origin_host
+    label: { text: "API SURFACE", edge: SE, side: inside }
+
+nodes:
+  root:
+    at: [0, 4]
+    type: robots
+    label: { text: "</robots.txt>", pos: W }
+  api:
+    at: [4, 4]
+    type: api+
+    label: { text: "<api-uri>", pos: NW }
+  catalog:
+    at: [8, 4]
+    type: catalog+
+    label: { text: "<catalog-uri>", pos: E }
+
+edges:
+  root->api:
+    type: robots/sitemap
+    label: { side: bottom }
+  api->catalog: rel/api-catalog
+  catalog->api: rel/item`
+      }
+    ];
+
     const PATTERNS = [
       ["rt-p01-profile-declaration", "RT-P01: Profile Declaration"],
       ["rt-p02-profile-composition", "RT-P02: Profile Composition"],
@@ -296,6 +505,30 @@
       ["rt-p08-large-linksets", "RT-P08: Large Linksets"],
       ["rt-p09-release-links", "RT-P09: Release Links"]
     ];
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    const exGrid = document.getElementById("example-grid");
+    exGrid.innerHTML = EXAMPLES.map((ex) => `
+      <article class="card">
+        <h3 class="pattern-title">${ex.title} <span class="tag">examples/${ex.stem}.map.yaml</span></h3>
+        <div class="example-pair">
+          <div class="pane">
+            <div class="pane-head"><span>YAML Source</span><code>${ex.summary}</code></div>
+            <pre class="yaml-code">${escapeHtml(ex.yaml)}</pre>
+          </div>
+          <div class="pane">
+            <div class="pane-head"><span>Rendered Output</span><code>svg/examples/${ex.stem}.svg</code></div>
+            <img class="theme-svg" data-stem="examples/${ex.stem}" src="svg/examples/${ex.stem}.svg" alt="${ex.title}" />
+          </div>
+        </div>
+      </article>
+    `).join("");
 
     const grid = document.getElementById("pattern-grid");
     grid.innerHTML = PATTERNS.map(([stem, title]) => `
@@ -313,8 +546,28 @@
             <img class="theme-svg" data-stem="${stem}" src="svg/${stem}.svg" alt="Hex-Lace ${title}" />
           </div>
         </div>
+        <details class="yaml-drawer" data-yaml-src="maps/${stem}.map.yaml">
+          <summary>View <code>rt-linkmap/v1</code> YAML source (<code>maps/${stem}.map.yaml</code>)</summary>
+          <pre class="yaml-code">Loading YAML source...</pre>
+        </details>
       </article>
     `).join("");
+
+    document.querySelectorAll("details.yaml-drawer").forEach((drawer) => {
+      drawer.addEventListener("toggle", async () => {
+        if (!drawer.open || drawer.dataset.loaded === "1") return;
+        const pre = drawer.querySelector("pre.yaml-code");
+        const src = drawer.dataset.yamlSrc;
+        try {
+          const resp = await fetch(src);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          pre.textContent = await resp.text();
+          drawer.dataset.loaded = "1";
+        } catch (_err) {
+          pre.textContent = `Open via HTTP (e.g. python3 -m http.server) to load ${src} inline.`;
+        }
+      });
+    });
 
     const buttons = document.querySelectorAll("button.surf-btn");
     const themeImgs = document.querySelectorAll("img.theme-svg");

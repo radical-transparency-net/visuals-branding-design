@@ -1,82 +1,40 @@
+schema: rt-linkmap/v1
 id: rt-p02-profile-composition
 title: "RT-P02: Profile Composition"
-padding:
-  left: 205
-  right: 110
-  top: 58
-  bottom: 58
 
 nodes:
   resource:
-    col: 2
-    row: 0
-    kind: resource
-    label: "<resource-uri>"
-    label_pos: W
+    at: [0, 4]
+    type: resource
+    label: { text: "<resource-uri>", pos: W }
   composite:
-    col: 6
-    row: 2
-    kind: profile
-    hub: true
-    label: "<composite-profile-uri>"
-    label_pos: W
-  member02:
-    col: 6
-    row: 6
-    kind: profile
-    label: "<member-02-profile-uri>"
-    label_pos: W
+    at: [4, 4]
+    type: profile+
+    label: { text: "<composite-profile-uri>", pos: E }
   member01:
-    col: 6
-    row: 10
-    kind: profile
-    label: "<member-01-profile-uri>"
-    label_pos: W
+    at: [6, 0]
+    type: profile
+    label: { text: "<member-01-profile-uri>", pos: E }
+  member02:
+    at: [6, 8]
+    type: profile
+    label: { text: "<member-02-profile-uri>", pos: E }
 
 edges:
-  - from: resource
-    to: composite
-    rel: "rel=profile"
-    family: conformity
-    style: declared
-    route: [[5, 0]]
-    lane: 0.6
-    label_seg: 0
-    label_side: bottom
-    label_offset: 12
-  - from: resource
-    to: member02
-    rel: "rel=profile"
-    family: conformity
-    style: inferred
-    route: [[8, 0], [10, 4], [9, 6]]
-    lane: -0.3
-    label_seg: 1
-    label_side: right
-    label_offset: 12
-  - from: resource
-    to: member01
-    rel: "rel=profile"
-    family: conformity
-    style: inferred
-    route: [[10, 0], [12, 4], [12, 6], [10, 10]]
-    lane: -1.1
-    label_seg: 1
-    label_side: right
-    label_offset: 12
-  - from: composite
-    to: member02
-    rel: "rel=http://\nschema.org/hasPart"
-    family: conformity
-    style: declared
-    label_side: left
-    label_offset: 18
-  - from: composite
-    to: member01
-    rel: "rel=http://\nschema.org/hasPart"
-    family: conformity
-    style: declared
-    route: [[7, 4], [7, 8]]
-    label_seg: 1
-    label_side: right
-    label_offset: 18
+  resource->composite:
+    type: rel/profile
+    label: { side: bottom }
+  resource->member01:
+    type: rel/profile?
+    route: [4NE, $]
+    label: { side: top }
+  resource->member02:
+    type: rel/profile?
+    route: [4SE, $]
+    label: { side: bottom }
+  composite->member01:
+    type: "rel/http://\nschema.org/hasPart"
+    label: { side: left, offset: 17px }
+  composite->member02:
+    type: "rel/http://\nschema.org/hasPart"
+    label: { side: left, offset: 17px }

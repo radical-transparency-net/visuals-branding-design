@@ -1,6 +1,26 @@
 # 60° Hex-Lace Transit Cartography (`cartography/`)
 
-Design specification for the declarative Radical Transparency link-graph cartography system. Combines the Bruges bobbin-lace 60-degree *tullegrond* lattice (`lace_core.py`) with Harry Beck transit-map legibility for both specification diagrams (`RT-P01`–`RT-P09`) and programmatic link-graph viewers (`webmap-ER`, `stitch`).
+Design specification for the declarative Radical Transparency link-graph cartography system. Combines the Bruges bobbin-lace 60-degree *tullegrond* lattice with Harry Beck transit-map legibility for HTTP link-graph specification diagrams (`RT-P01`–`RT-P09`) and programmatic link-graph viewers (`webmap-ER`, `stitch`).
+
+---
+
+## 0. Scope, Diagram Taxonomy & Semantic Boundaries
+
+**Strict Domain Boundary:** The 60° Hex-Lace Link-Graph Cartography grammar (`rt-linkmap/v1`) models **dereferenceable HTTP/web resources** (hexagonal stations) connected by **RFC 8288 typed web links and HTTP/crawl transitions** (color-coded transit threads).
+
+Applying hexagonal station glyphs or the 7 `rel=` link-family colors to non-resource concepts (such as specification documents, IANA registries, RT pattern cards, or conceptual UML classes) introduces a damaging **category error**: it conflates *architectural "builds upon / extends" dependencies* with *runtime HTTP web linking*, and blurs the distinction between specifications and live web resources.
+
+To keep the Radical Transparency visual identity cohesive without overloading one visual grammar across unrelated domains, `rt-plot` separates diagrams into three distinct visual grammars sharing a common brand DNA (`#0b1c30` ink, light/dark surfaces, typography, and optional ghosted *tullegrond*):
+
+| Grammar | Status | Models | Nodes | Edges |
+| :--- | :--- | :--- | :--- | :--- |
+| **A. Link-Graph Cartography** (`rt-linkmap/v1`) | **Active (`RT-P01`–`RT-P09`, viewers)** | Addressable web resources & typed HTTP/crawl links | Hexagonal Stations (13 pure resource types + `hub`/`deprecated` modifiers) | 7 semantic `rel=` link-family colors + chevrons + docking beads |
+| **B. Architecture / Landscape Map** | *Planned follow-up (`rt-patterns-overview`)* | Standards, registries & RT patterns | Non-hex rounded cards / pills inside neutral domain zones | Neutral architectural dependency arrows (*"builds on / uses"*) — never `rel=` colors or chevrons |
+| **C. Domain Metamodel** | *Planned follow-up (`rt-patterns-profile-subjects`)* | Conceptual UML classes (`URI`, `Resource`, `Representation`, `Profile`) | Clean class boxes in RT surfaces & typography | UML-accurate connectors (`«is a»`, composition diamond, blue/crimson `«conformsTo»`) |
+
+### Intentional Exclusion: `RT-P10`
+
+Pattern `RT-P10` (*Detached Local Storage*) depicts non-addressable local filesystem / cold-storage artifacts outside HTTP link resolution. It is intentionally omitted from the web hex-lace grammar to preserve the conceptual boundary between dereferenceable web graphs and detached storage.
 
 ---
 
@@ -10,8 +30,8 @@ Every generated diagram composes five deterministic SVG layers from bottom to to
 
 1. **L0 — Monochrome Honeycomb Zones (Optional):** Lattice-snapped 6-half-plane pointy-top polygons (`shape: hex` or `hex_hull`) with dashed borders and neutral slate opacity steps (`shade: 0, 1, 2` in [`tokens.json`](tokens.json)). Zone walls snap upward to integer multiples of $DX / 2$ along the six pointy-top normals (`E`, `SE`, `SW`, `W`, `NW`, `NE`), keeping all boundary edges coaxial with the *tullegrond* lattice (`90°` and `±30°`). Nested zones (`outermost -> innermost`) produce cumulative progressive shading without encoding color semantics, and zone labels rotate upright along a chosen bounding edge (`label_edge`, `label_side`, `label_t`). Zones are omitted in compact specification diagrams where uncluttered transit tracks read clearest.
 2. **L1 — Ghosted *Tullegrond* Backdrop:** Pointy-top 60-degree hex mesh aligned to node centers (`0.7px` hairline + `1.05px` vertex pins) masked by an invariant radial fade (`#ffffff` center to `#282828` edge). Rendered above zones so the zones read as linen panels beneath the lace mesh.
-3. **L2 — Transit Threads & Chevrons:** Filleted polylines routed along native lattice bearings (`0°`, `±60°`, `±120°`, `90°`), trimmed flush to source/target hex boundaries (`lace_core.bisect_boundary`), terminated by docking beads, and annotated with haloed chevrons spaced rhythmically along straight spans (`chevron_step: 45px`).
-4. **L3 — Hexagonal Station Nodes:** Single-rim hexes (`node_r: 18.5`) for leaf resources and double-rim interchange hexes (`hub: true`, `hub_r: 21.5`, `hub_outer_r: 26.0`) with corner pin-dots for central hubs, housing standardized vector icons (`icons.py` / `icons.json`).
+3. **L2 — Transit Threads & Chevrons:** Filleted polylines routed along native lattice bearings (`0°`, `±60°`, `±120°`, `90°`), trimmed flush to source/target hex boundaries, terminated by docking beads, and annotated with haloed chevrons spaced rhythmically along straight spans (`chevron_step: 45px`). `inferred` threads (`type?`) render dashed with translucent opacity (`0.58` stroke, `0.78` label) so explicit `declared` links stay visually foregrounded.
+4. **L3 — Hexagonal Station Nodes:** Single-rim hexes (`node_r: 18.5`), double-rim interchange hubs (`type+`, `hub_r: 21.5`, `hub_outer_r: 26.0`) with corner pin-dots, and deprecated stations (`type-`, dashed crimson rim with muted glyph) housing 13 standardized vector icons (`rt_plot.icons` / `icons.json`).
 5. **L4 — Haloed Labels:** Literal two-pass SVG haloed labels (`-halo` stroke under foreground text for universal `rsvg-convert` and browser fidelity) rendered in monospace (`rel-label` rotated along span angles; `uri-label` placed on compass offsets).
 
 ---
@@ -49,36 +69,49 @@ Every pattern and the Master Legend (`rt-cartography-legend`) render in dual pol
 
 ---
 
-## 4. Station Symbology (`icons.py` / `icons.json`)
+## 4. Station Symbology (`rt_plot.icons` / `icons.json`)
 
-14 normalized geometric icons centered in `[-8.5, +8.5]` represent resource roles:
+13 normalized geometric icons centered in `[-8.5, +8.5]` represent pure resource types:
 
-`resource`, `concept`, `representation`, `pid`, `profile`, `metadata`, `linkset`, `api`, `subset`, `catalog`, `sitemap`, `robots`, `version`, `deprecated`.
+`resource`, `concept`, `representation`, `pid`, `profile`, `metadata`, `linkset`, `api`, `subset`, `catalog`, `sitemap`, `robots`, `version`.
 
-Running `cartography/render_map.py` exports `cartography/icons.json` automatically alongside [`tokens.json`](tokens.json) so downstream TypeScript viewers (`webmap-ER`, `stitch`) can share identical colors, dash styles, and station glyphs.
+Station modifiers (`+` / `-`) alter styling independently of type:
+- `type+` (`style: hub`): double lace rim with corner pins.
+- `type-` (`style: deprecated`): dashed crimson rim with muted resource icon (`opacity: 0.46`).
+
+Running `rt-plot render` (or `python3 cartography/render_map.py`) exports `cartography/icons.json` automatically alongside [`tokens.json`](tokens.json) so downstream TypeScript viewers (`webmap-ER`, `stitch`) can share identical colors, dash styles, and station glyphs.
 
 ---
 
 ## 5. Declarative Map Schema (`maps/*.map.yaml`)
 
-Each map defines:
+Maps follow the `rt-linkmap/v1` dialect documented in [`SCHEMA.md`](SCHEMA.md) and validated by [`map.schema.json`](map.schema.json):
 
-- `id`, `title`, optional `grid.r`, and `padding: {left, right, top, bottom}`
-- `zones` (optional): `[{id, label, shape: hex | hex_hull | rect, center? | nodes? | cells?, radius? | pad?, expand?: {E, SE, SW, W, NW, NE}, shade, label_edge?, label_side?, label_t?}]`
-- `nodes`: mapping `node_id -> {col, row, kind, hub?, badge?, label, label_pos, label_dx?, label_dy?}`
-- `edges`: `[{from, to, rel, family?, style?, lane?, route?: [[c, r], ...], label_seg?, label_t?, label_side?, label_offset?, label_rotate?}]`
-
-### Intentional Exclusion: `RT-P10`
-
-Pattern `RT-P10` (*Detached Local Storage*) depicts non-addressable local filesystem / cold-storage artifacts outside HTTP link resolution. It is intentionally omitted from the web hex-lace grammar to preserve the conceptual boundary between dereferenceable web graphs and detached storage.
+- `schema`, `id`, `title`, and optional `layout: { spacing, text_scale, margin }` (with `px` or `dx` units).
+- `zones` (optional mapping): `zone_id -> { shape: hex | hex_hull | rect, center? | nodes? | cells?, radius? | pad?, expand?, shade, label? }`
+- `nodes` (mapping): `station_id -> { at: [col, row], type: "<type>[+|-]", style?, badge?, label? }`
+- `edges` (mapping): `"from->to" -> "<type>" | { type, params?, style?, label?, route?, lane? } | [...]` (with relative compass steps, inline `$` label marker, automatic corridor bundling, and `lane: k/N` overrides).
 
 ---
 
-## 6. Regeneration & Preview
+## 6. Package Architecture (`rt-plot`), Linting & Future Interoperability
+
+The cartography engine lives in the self-contained Python package [`src/rt_plot/`](../src/rt_plot):
+
+- `rt_plot.tokens` — loads [`tokens.json`](tokens.json) palettes, styles, and semantic `rel` → `family` lookup.
+- `rt_plot.model` — parses `rt-linkmap/v1` YAML with unique-key enforcement, compass routes, `$` markers, and automatic corridor bundling.
+- `rt_plot.lattice` — 60° *tullegrond* coordinate math, `px`/`dx` units, `k/N` slot offsets, hex-rim trimming, filleting, honeycomb half-plane clipping, and crossing/OBB geometry primitives.
+- `rt_plot.layout` — single source of truth computing station positions, spans, chevrons, label OBBs, `spacing`/`text_scale`, and automatic label-aware margins.
+- `rt_plot.validate` — automated linter verifying semantic references, 60°/90° lattice angles, zero edge crossings, and zero label overlaps.
+- `rt_plot.render_svg` & `rt_plot.render_legend` — deterministic 5-layer SVG serialization and `rsvg-convert` PNG export.
 
 ```bash
-python3 cartography/render_map.py
-python3 cartography/render_map.py --svg-only
+PYTHONPATH=src python3 -m rt_plot check --strict
+PYTHONPATH=src python3 -m rt_plot render
+# Compatibility entrypoint:
+python3 cartography/render_map.py [--svg-only] [--map STEM]
 ```
 
-Open [`preview.html`](preview.html) in a browser to inspect light/dark polarity switching and side-by-side comparisons against legacy spec diagrams.
+> **Future Interoperability Note (JS / Mermaid Plugin):** Because [`tokens.json`](tokens.json), `icons.json`, and [`map.schema.json`](map.schema.json) are completely language-neutral and decoupled from Python, a future TypeScript/JavaScript implementation can share the exact same lattice geometry, visual tokens, and `rt-linkmap/v1` grammar—including registering `rt-linkmap` as a custom Mermaid external diagram plugin (`mermaid.registerExternalDiagrams()`) or reusing it directly inside `webmap-ER` and `stitch`.
+
+Open [`preview.html`](preview.html) in a browser to inspect light/dark polarity switching, didactic YAML language examples, and side-by-side comparisons against legacy spec diagrams.

@@ -1,128 +1,62 @@
+schema: rt-linkmap/v1
 id: rt-p04-no-landing-page-solution
 title: "RT-P04: No Landing Page Solution"
-padding:
-  left: 205
-  right: 195
-  top: 64
-  bottom: 76
 
 nodes:
   pid:
-    col: 5
-    row: 0
-    kind: pid
-    label: "<resource-pid-uri>"
-    label_pos: N
+    at: [2, 0]
+    type: pid
+    label: { text: "<resource-pid-uri>", pos: N }
   landing:
-    col: 3
-    row: 4
-    kind: deprecated
-    label: "<landing-page>"
-    label_pos: W
+    at: [0, 4]
+    type: representation-
+    label: { text: "<landing-page>", pos: W }
   core:
-    col: 8
-    row: 2
-    kind: resource
-    hub: true
-    label: "<core-content-uri>"
-    label_pos: E
+    at: [7, 2]
+    type: resource+
+    label: { text: "<core-content-uri>", pos: E }
   html_desc:
-    col: 5
-    row: 8
-    kind: representation
-    label: "<html-description-uri>"
-    label_pos: W
+    at: [4, 8]
+    type: representation
+    label: { text: "<html-description-uri>", pos: SW }
   ma_desc:
-    col: 11
-    row: 8
-    kind: metadata
-    label: "<ma-description-uri>"
-    label_pos: E
+    at: [10, 8]
+    type: metadata
+    label: { text: "<ma-description-uri>", pos: SE }
 
 edges:
-  - from: pid
-    to: landing
-    rel: "«no more»"
-    family: deprecated
-    style: deprecated
-    label_side: left
-    label_offset: 13
-  - from: pid
-    to: core
-    rel: "HTTP Location: ..."
-    family: transport
-    style: transport
-    route: [[7, 0]]
-    label_seg: 0
-    label_side: top
-    label_t: 0.65
-    label_dx: 22
-    label_offset: 13
-  - from: core
-    to: pid
-    rel: "rel=cite-as"
-    family: identity
-    style: declared
-    route: [[6, 2]]
-    label_seg: 0
-    label_side: bottom
-    label_offset: 12
-  - from: landing
-    to: html_desc
-    rel: "«optional landing page»"
-    family: transport
-    style: transport
-    label_side: left
-    label_offset: 14
-  - from: core
-    to: html_desc
-    rel: "rel=describedby"
-    family: description
-    style: declared
-    lane: -0.95
-    label_side: right
-    label_t: 0.45
-    label_offset: 13
-  - from: html_desc
-    to: core
-    rel: "rel=describes"
-    family: description
-    style: declared
-    lane: -0.95
-    label_side: left
-    label_t: 0.48
-    label_offset: 13
-  - from: core
-    to: ma_desc
-    rel: "rel=describedby"
-    family: description
-    style: declared
-    lane: -0.95
-    label_side: right
-    label_t: 0.48
-    label_offset: 13
-  - from: ma_desc
-    to: core
-    rel: "rel=describes"
-    family: description
-    style: declared
-    lane: -0.95
-    label_side: left
-    label_t: 0.45
-    label_offset: 13
-  - from: html_desc
-    to: ma_desc
-    rel: "rel=alternate;\ntype=application/ld+json"
-    family: conneg
-    style: declared
-    lane: -0.95
-    label_side: top
-    label_offset: 17
-  - from: ma_desc
-    to: html_desc
-    rel: "rel=alternate;\ntype=text/html"
-    family: conneg
-    style: declared
-    lane: -0.95
-    label_side: bottom
-    label_offset: 17
+  pid->landing:
+    type: redirect-
+    label: { text: "«no more»", side: left, offset: 13px }
+  pid->core:
+    type: redirect
+    route: [$, 4E]
+    label: { side: top, offset: 13px }
+  core->pid:
+    type: rel/cite-as
+    route: [$, 4W]
+    label: { side: bottom }
+  landing->html_desc:
+    type: redirect
+    route: [4SE, $]
+    label: { text: "«optional\nlanding page»", seg: 0, side: left, offset: 16px }
+  core->html_desc:
+    type: rel/describedby
+    label: { at: 0.45, offset: 13px }
+  html_desc->core:
+    type: rel/describes
+    label: { at: 0.52, offset: 13px }
+  core->ma_desc:
+    type: rel/describedby
+    label: { at: 0.48, offset: 13px }
+  ma_desc->core:
+    type: rel/describes
+    label: { at: 0.48, offset: 13px }
+  html_desc->ma_desc:
+    type: rel/alternate
+    params: "type=application/ld+json"
+    label: { offset: 17px }
+  ma_desc->html_desc:
+    type: rel/alternate
+    params: "type=text/html"
+    label: { offset: 17px }

@@ -6,25 +6,25 @@ zones:
   lvl2:
     shape: hex_hull
     nodes: [profile, prof_desc]
-    pad: 1.55dx
+    pad: 1.0dx
     shade: 0
     label: { text: "@LVL2 :: DESCRIPTION", edge: SW, side: inside }
   lvl1:
     shape: hex_hull
     nodes: [profile, prof_type]
-    pad: 1.1dx
+    pad: 1.0dx
     shade: 0
-    label: { text: "@LVL1 :: TYPE", edge: NW, side: inside, at: 0.55 }
+    label: { text: "@LVL1 :: TYPE", edge: NW, side: inside }
   lvl0:
     shape: hex_hull
     nodes: [profile, resource]
-    pad: 0.75dx
+    pad: 1.0dx
     shade: 0
     label: { text: "@LVL0 :: DECLARATION", edge: SW, side: inside }
 
 nodes:
   resource:
-    at: [-1, 4]
+    at: [0, 4]
     type: resource
     label: { text: "<resource-uri>", pos: W }
   profile:

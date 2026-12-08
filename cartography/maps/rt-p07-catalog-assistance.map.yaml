@@ -1,0 +1,94 @@
+schema: rt-linkmap/v1
+id: rt-p07-catalog-assistance
+title: "RT-P07: Catalog Assistance"
+
+nodes:
+  hostname:
+    at: [1, 0]
+    type: robots
+    label: { text: "<http://hostname/>", pos: W }
+  robots_txt:
+    at: [1, 2]
+    type: robots
+    label: { text: "</robots.txt>", pos: W }
+  sitemap_idx:
+    at: [1, 6]
+    type: sitemap
+    label: { text: "<sitemap-index.xml>", pos: W }
+  api_sitemap:
+    at: [4, 8]
+    type: sitemap
+    label: { text: "<api-xyz/\nsitemap.xml>", pos: [S, 0px, 6px] }
+  cat_sitemap:
+    at: [1, 12]
+    type: sitemap
+    label: { text: "</.well-known/\napi-catalog/\nsitemap-index.xml>", pos: W }
+  detail:
+    at: [6, 2]
+    type: representation
+    label: { text: "<detail-page>", pos: [SW, -4px, 6px] }
+  subset:
+    at: [9, 2]
+    type: subset
+    label: { text: "<subset-fragment>", pos: [SE, 0px, 8px] }
+  dump:
+    at: [13, 2]
+    type: resource
+    label: { text: "<full-dump>", pos: E }
+  api:
+    at: [9, 8]
+    type: api+
+    label: { text: "<api-xyz>", pos: [NE, 4px, -2px] }
+  catalog:
+    at: [9, 12]
+    type: catalog+
+    label: { text: "</.well-known/\napi-catalog>", pos: [E, 4px, 0px] }
+
+edges:
+  detail->hostname:
+    type: robots/derived
+    label: false
+    route: [2NW]
+  subset->hostname:
+    type: robots/derived
+    label: false
+    route: [2NW]
+  dump->hostname:
+    type: robots/derived
+    route: [2NW, $]
+    label: { at: 0.65, offset: 13px }
+  hostname->robots_txt: robots
+  robots_txt->sitemap_idx:
+    type: robots/sitemap
+    label: { side: right, offset: 14px }
+  sitemap_idx->api_sitemap:
+    type: sitemap/loc
+    route: [2SE, $]
+    label: { side: top, offset: 12px }
+  sitemap_idx->cat_sitemap:
+    type: sitemap/loc
+    label: { side: left, offset: 13px }
+  api_sitemap->detail:
+    type: sitemap/loc
+    route: [1N, $]
+    label: { side: left, offset: 13px }
+  detail->api:
+    type: rel/collection
+    label: { side: left, offset: 13px }
+  subset->api:
+    type: rel/collection
+    label: { at: 0.58, side: right, offset: 13px }
+  dump->api:
+    type: rel/collection
+    route: [$, 3S]
+    label: { side: right, offset: 13px }
+  api_sitemap->api: rel/self
+  api->api_sitemap: rel/alternate
+  cat_sitemap->catalog: rel/self
+  catalog->cat_sitemap: rel/alternate
+  api->catalog:
+    type: rel/api-catalog
+    label: { offset: 14px }
+  catalog->api:
+    type: rel/item
+    label: { offset: 14px }

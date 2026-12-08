@@ -1,0 +1,38 @@
+schema: rt-linkmap/v1
+id: ex01-basics-and-modifiers
+title: "Example 01: Basics, Style Modifiers & Labels"
+
+nodes:
+  doc:
+    at: [0, 4]
+    type: resource
+    label: "<resource-uri>"          # shorthand defaults to pos: N
+  hub:
+    at: [4, 4]
+    type: profile+                   # '+' renders an interchange hub
+    label:
+      text: "<profile-uri>"
+      pos: [SE, 2px, 0px]            # compass + fine px nudge
+      align: left
+  old_page:
+    at: [2, 8]
+    type: representation-            # '-' marks a deprecated station
+    label:
+      text: "<retired-landing>"
+      pos: W
+  meta:
+    at: [9, 4]
+    type: metadata
+    label:
+      text: "<metadata-uri>"
+      pos: E
+
+edges:
+  doc->hub: rel/profile              # single-string edge shorthand
+  doc->old_page:
+    type: redirect-                  # '-' marks a deprecated transition
+    label: "«no more»"
+  hub->meta:
+    type: rel/describedby?           # '?' marks an inferred/composed link
+    params: "type=application/ld+json"
+    label: { side: top, offset: 17px }

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radical Transparency — Architecture &amp; Domain Diagrams Preview</title>
+  <link rel="icon" type="image/svg+xml" href="../logo/favicon.svg" />
+  <style>
+    :root {
+      --page-bg: #f8f9ff;
+      --panel-bg: #ffffff;
+      --ink: #0b1c30;
+      --muted: #455264;
+      --border: #d3e4fe;
+      --accent: #0051d5;
+    }
+
+    body[data-surface="white"] {
+      --page-bg: #ffffff;
+      --panel-bg: #f8f9ff;
+      --ink: #0b1c30;
+      --muted: #455264;
+      --border: #d3e4fe;
+    }
+
+    body[data-surface="rt-light"] {
+      --page-bg: #f8f9ff;
+      --panel-bg: #ffffff;
+      --ink: #0b1c30;
+      --muted: #455264;
+      --border: #d3e4fe;
+    }
+
+    body[data-surface="rt-navy"] {
+      --page-bg: #0b1c30;
+      --panel-bg: #10243d;
+      --ink: #eef4ff;
+      --muted: #9db0ca;
+      --border: #253d5c;
+    }
+
+    body[data-surface="black"] {
+      --page-bg: #000000;
+      --panel-bg: #0b1c30;
+      --ink: #eef4ff;
+      --muted: #9db0ca;
+      --border: #253d5c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0 0 0.35rem 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+      max-width: 90ch;
+    }
+
+    .controls {
+      position: sticky;
+      top: 0.75rem;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.8rem 1.2rem;
+      margin-bottom: 1.75rem;
+      box-shadow: 0 6px 24px rgba(11, 28, 48, 0.08);
+    }
+
+    .surface-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .surface-buttons span {
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-right: 0.35rem;
+    }
+
+    button.surf-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.surf-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .meta-note {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .card-head code {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .card-desc {
+      margin: 0 0 0.9rem 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    .narrow-img {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+
+<body data-surface="rt-light">
+  <div class="wrap">
+    <header>
+      <p style="margin: 0 0 0.4rem 0; font-size: 0.85rem;"><a href="../index.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">&larr; Visuals Index</a></p>
+      <h1>Minimalist Architecture &amp; Domain Diagrams (UML + 60° Lattice)</h1>
+      <p class="subtitle">
+        Canonical UML overview and domain metamodel diagrams sharing the Radical Transparency light/dark surfaces, ghosted 60° <em>tullegrond</em> backdrop, typography, and 60°/90° routed connectors without overloading hexagonal Web-Linking symbols (<a href="DESIGN.md" style="color: var(--accent);">DESIGN.md</a>).
+      </p>
+    </header>
+
+    <div class="controls">
+      <div class="surface-buttons" role="group" aria-label="Surface theme">
+        <span>Preview Surface:</span>
+        <button class="surf-btn" data-surface="white" data-theme="light">White (#ffffff)</button>
+        <button class="surf-btn active" data-surface="rt-light" data-theme="light">RT Light (#f8f9ff)</button>
+        <button class="surf-btn" data-surface="rt-navy" data-theme="dark">RT Navy (#0b1c30)</button>
+        <button class="surf-btn" data-surface="black" data-theme="dark">Black (#000000)</button>
+      </div>
+      <div class="meta-note">diagrams/generate_diagrams.py · Grammar B &amp; Grammar C</div>
+    </div>
+
+    <div class="stack">
+      <article class="card">
+        <div class="card-head">
+          <h2>Master Map: Pattern Suite Overview (<code>Grammar B</code>)</h2>
+          <code>svg/rt-patterns-overview.svg</code>
+        </div>
+        <p class="card-desc">
+          UML Package &amp; Dependency view connecting foundational IANA registries, IETF RFCs, sitemaps, OAI ResourceSync, and FAIR Signposting/SignMap (monochrome slate packages) with RT-P01–RT-P10 (RT brand accent).
+        </p>
+        <img class="theme-svg" data-stem="rt-patterns-overview" src="svg/rt-patterns-overview.svg" alt="Master Map: Radical Transparency Linkset Usage Patterns" />
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Resource vs. Representation Profiling (<code>Grammar C</code>)</h2>
+          <code>svg/rt-patterns-profile-subjects.svg</code>
+        </div>
+        <p class="card-desc">
+          UML Class Diagram modeling <code>URI</code>, <code>Resource</code>, <code>Representation</code>, and <code>Profile</code>, preserving standard generalization/composition notation alongside blue (resource-level) and red (representation-level) <code>«conformsTo»</code> arrows.
+        </p>
+        <div class="narrow-img">
+          <img class="theme-svg" data-stem="rt-patterns-profile-subjects" src="svg/rt-patterns-profile-subjects.svg" alt="Resource vs. Representation Profiling UML Class Diagram" />
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll("button.surf-btn");
+    const themeImgs = document.querySelectorAll("img.theme-svg");
+
+    function setSurface(surface, theme) {
+      document.body.setAttribute("data-surface", surface);
+      buttons.forEach((b) => b.classList.toggle("active", b.dataset.surface === surface));
+      const suffix = theme === "dark" ? "-inverse" : "";
+      themeImgs.forEach((img) => {
+        img.src = `svg/${img.dataset.stem}${suffix}.svg`;
+      });
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => setSurface(btn.dataset.surface, btn.dataset.theme));
+    });
+  </script>
+</body>
+
+</html>

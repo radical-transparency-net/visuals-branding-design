@@ -52,6 +52,12 @@ visuals-branding-design/
     ├── examples/              # Didactic YAML language showcase maps (*.map.yaml)
     ├── svg/                   # Generated light & -inverse vector diagrams
     └── png/                   # Rasterized PNG exports for verification
+└── diagrams/
+    ├── DESIGN.md              # Grammar B & C UML + 60-deg lattice styling rules
+    ├── generate_diagrams.py   # Deterministic UML overview & metamodel SVG/PNG generator
+    ├── preview.html           # Interactive light/dark UML diagram preview
+    ├── svg/                   # Light & -inverse SVG exports (overview, profile-subjects)
+    └── png/                   # Rasterized PNG exports for verification
 ```
 
 ---
@@ -83,6 +89,7 @@ Requirements: Python 3.9+, `PyYAML` (`yaml`), `rsvg-convert` (`librsvg2-bin`), a
 ```bash
 python3 logo/generate_logo.py
 python3 slideware/generate_slideware.py
+python3 diagrams/generate_diagrams.py
 PYTHONPATH=src python3 -m rt_plot check --strict
 PYTHONPATH=src python3 -m rt_plot render
 PYTHONPATH=src python3 -m unittest discover -s tests -v
@@ -95,5 +102,6 @@ To regenerate only the SVG masters and static variants without rendering PNG/ICO
 ```bash
 python3 logo/generate_logo.py --svg-only
 python3 slideware/generate_slideware.py --svg-only
+python3 diagrams/generate_diagrams.py --svg-only
 python3 cartography/render_map.py --svg-only
 ```

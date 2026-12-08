@@ -15,8 +15,8 @@ To keep the Radical Transparency visual identity cohesive without overloading on
 | Grammar | Status | Models | Nodes | Edges |
 | :--- | :--- | :--- | :--- | :--- |
 | **A. Link-Graph Cartography** (`rt-linkmap/v1`) | **Active (`RT-P01`–`RT-P09`, viewers)** | Addressable web resources & typed HTTP/crawl links | Hexagonal Stations (13 pure resource types + `hub`/`deprecated` modifiers) | 7 semantic `rel=` link-family colors + chevrons + docking beads |
-| **B. Architecture / Landscape Map** | *Planned follow-up (`rt-patterns-overview`)* | Standards, registries & RT patterns | Non-hex rounded cards / pills inside neutral domain zones | Neutral architectural dependency arrows (*"builds on / uses"*) — never `rel=` colors or chevrons |
-| **C. Domain Metamodel** | *Planned follow-up (`rt-patterns-profile-subjects`)* | Conceptual UML classes (`URI`, `Resource`, `Representation`, `Profile`) | Clean class boxes in RT surfaces & typography | UML-accurate connectors (`«is a»`, composition diamond, blue/crimson `«conformsTo»`) |
+| **B. Architecture / Landscape Map** | **Active (`diagrams/rt-patterns-overview`)** | Standards, registries & RT patterns | Non-hex rounded cards / pills inside neutral UML package frames | Dashed UML dependency arrows (*"builds on / uses"*) — never `rel=` colors or chevrons |
+| **C. Domain Metamodel** | **Active (`diagrams/rt-patterns-profile-subjects`)** | Conceptual UML classes (`URI`, `Resource`, `Representation`, `Profile`) | Clean class boxes in RT surfaces & typography | UML-accurate connectors (`«is a»`, composition diamond, blue/red `«conformsTo»`) |
 
 ### Intentional Exclusion: `RT-P10`
 

@@ -1,0 +1,47 @@
+schema: rt-linkmap/v1
+id: ex03-zones-and-layout
+title: "Example 03: Honeycomb Zones & Layout Controls"
+
+layout:
+  spacing: 1.08                      # 8% airier hex lattice
+  text_scale: 1.05                   # independent label scale factor
+  margin:                            # CSS-like px or dx units
+    top: 42px
+    right: 1dx
+    bottom: 42px
+    left: 1dx
+
+zones:
+  origin_host:
+    shape: hex_hull
+    nodes: [root, api, catalog]
+    pad: 1.4dx
+    shade: 0
+    label: { text: "ORIGIN HOST", edge: NW, side: inside }
+  api_cluster:
+    shape: hex_hull
+    nodes: [api, catalog]
+    pad: 0.85dx
+    shade: 1                         # cumulative shading over origin_host
+    label: { text: "API SURFACE", edge: SE, side: inside }
+
+nodes:
+  root:
+    at: [0, 4]
+    type: robots
+    label: { text: "</robots.txt>", pos: W }
+  api:
+    at: [4, 4]
+    type: api+
+    label: { text: "<api-uri>", pos: NW }
+  catalog:
+    at: [8, 4]
+    type: catalog+
+    label: { text: "<catalog-uri>", pos: E }
+
+edges:
+  root->api:
+    type: robots/sitemap
+    label: { side: bottom }
+  api->catalog: rel/api-catalog
+  catalog->api: rel/item

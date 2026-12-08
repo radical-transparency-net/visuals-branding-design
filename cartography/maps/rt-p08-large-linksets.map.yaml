@@ -1,0 +1,46 @@
+schema: rt-linkmap/v1
+id: rt-p08-large-linksets
+title: "RT-P08: Large Linksets"
+
+nodes:
+  resource:
+    at: [0, 4]
+    type: resource
+    label: { text: "<resource-uri>", pos: W }
+  master:
+    at: [4, 4]
+    type: linkset+
+    label: { text: "<master-linkset-uri>", pos: E }
+  child01:
+    at: [6, 0]
+    type: linkset
+    label: { text: "<child01-linkset-uri>", pos: E }
+  child02:
+    at: [6, 8]
+    type: linkset
+    label: { text: "<child02-linkset-uri>", pos: E }
+
+edges:
+  resource->master:
+    type: rel/linkset
+    label: { side: bottom }
+  resource->child01:
+    type: rel/linkset?
+    route: [4NE, $]
+    label: { side: top }
+  resource->child02:
+    type: rel/linkset?
+    route: [4SE, $]
+    label: { side: bottom }
+  master->child01:
+    type: rel/item
+    label: { offset: 13px }
+  child01->master:
+    type: rel/collection
+    label: { offset: 13px }
+  master->child02:
+    type: rel/item
+    label: { offset: 13px }
+  child02->master:
+    type: rel/collection
+    label: { offset: 13px }

@@ -1,0 +1,40 @@
+schema: rt-linkmap/v1
+id: rt-p02-profile-composition
+title: "RT-P02: Profile Composition"
+
+nodes:
+  resource:
+    at: [0, 4]
+    type: resource
+    label: { text: "<resource-uri>", pos: W }
+  composite:
+    at: [4, 4]
+    type: profile+
+    label: { text: "<composite-profile-uri>", pos: E }
+  member01:
+    at: [6, 0]
+    type: profile
+    label: { text: "<member-01-profile-uri>", pos: E }
+  member02:
+    at: [6, 8]
+    type: profile
+    label: { text: "<member-02-profile-uri>", pos: E }
+
+edges:
+  resource->composite:
+    type: rel/profile
+    label: { side: bottom }
+  resource->member01:
+    type: rel/profile?
+    route: [4NE, $]
+    label: { side: top }
+  resource->member02:
+    type: rel/profile?
+    route: [4SE, $]
+    label: { side: bottom }
+  composite->member01:
+    type: "rel/http://\nschema.org/hasPart"
+    label: { side: left, offset: 17px }
+  composite->member02:
+    type: "rel/http://\nschema.org/hasPart"
+    label: { side: left, offset: 17px }

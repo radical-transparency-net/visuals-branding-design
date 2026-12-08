@@ -47,7 +47,7 @@ visuals-branding-design/
     ├── icons.py               # Compatibility shim re-exporting from `rt_plot.icons`
     ├── icons.json             # Auto-exported JSON icon dictionary
     ├── render_map.py          # Compatibility shim delegating to `rt_plot.cli`
-    ├── preview.html           # Interactive light/dark, YAML showcase & before/after workbench
+    ├── preview.html           # Interactive light/dark pattern gallery & YAML showcase
     ├── maps/                  # Declarative YAML pattern specifications (*.map.yaml)
     ├── examples/              # Didactic YAML language showcase maps (*.map.yaml)
     ├── svg/                   # Generated light & -inverse vector diagrams

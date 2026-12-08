@@ -15,7 +15,6 @@
       --muted: #455264;
       --border: #d3e4fe;
       --accent: #0051d5;
-      --legacy-bg: #ffffff;
     }
 
     body[data-surface="white"] {
@@ -25,7 +24,6 @@
       --ink: #0b1c30;
       --muted: #455264;
       --border: #d3e4fe;
-      --legacy-bg: #ffffff;
     }
 
     body[data-surface="rt-light"] {
@@ -35,7 +33,6 @@
       --ink: #0b1c30;
       --muted: #455264;
       --border: #d3e4fe;
-      --legacy-bg: #ffffff;
     }
 
     body[data-surface="rt-navy"] {
@@ -45,7 +42,6 @@
       --ink: #eef4ff;
       --muted: #9db0ca;
       --border: #253d5c;
-      --legacy-bg: #f8f9ff;
     }
 
     body[data-surface="black"] {
@@ -55,7 +51,6 @@
       --ink: #eef4ff;
       --muted: #9db0ca;
       --border: #253d5c;
-      --legacy-bg: #f8f9ff;
     }
 
     * {
@@ -193,16 +188,8 @@
       align-items: start;
     }
 
-    .pattern-pair {
-      display: grid;
-      grid-template-columns: minmax(280px, 0.78fr) minmax(420px, 1.22fr);
-      gap: 1.15rem;
-      align-items: start;
-    }
-
     @media (max-width: 960px) {
-      .example-pair,
-      .pattern-pair {
+      .example-pair {
         grid-template-columns: 1fr;
       }
     }
@@ -229,13 +216,6 @@
       font-size: 0.75rem;
       text-transform: none;
       font-weight: 500;
-    }
-
-    .legacy-frame {
-      background: var(--legacy-bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.75rem;
     }
 
     pre.yaml-code {
@@ -334,7 +314,7 @@
     </section>
 
     <section>
-      <h2>Pattern Comparison (RT-P01 – RT-P09: Legacy vs. 60° Hex-Lace Maps)</h2>
+      <h2>Canonical Pattern Suite (RT-P01 – RT-P09)</h2>
       <p class="section-desc">
         Each pattern passes <code>rt-plot check --strict</code> (0 off-lattice segments, 0 crossings, 0 label overlaps). Expand any card to inspect its <code>rt-linkmap/v1</code> YAML source.
       </p>
@@ -534,17 +514,9 @@ edges:
     grid.innerHTML = PATTERNS.map(([stem, title]) => `
       <article class="card">
         <h3 class="pattern-title">${title} <span class="tag">maps/${stem}.map.yaml</span></h3>
-        <div class="pattern-pair">
-          <div class="pane">
-            <div class="pane-head"><span>Before (Legacy)</span><code>../../spec-linkset-usage-patterns/${stem}.svg</code></div>
-            <div class="legacy-frame">
-              <img src="../../spec-linkset-usage-patterns/${stem}.svg" alt="Legacy ${title}" />
-            </div>
-          </div>
-          <div class="pane">
-            <div class="pane-head"><span>After (Hex-Lace)</span><code>svg/${stem}.svg</code></div>
-            <img class="theme-svg" data-stem="${stem}" src="svg/${stem}.svg" alt="Hex-Lace ${title}" />
-          </div>
+        <div class="pane">
+          <div class="pane-head"><span>Rendered Map</span><code>svg/${stem}.svg</code></div>
+          <img class="theme-svg" data-stem="${stem}" src="svg/${stem}.svg" alt="${title}" />
         </div>
         <details class="yaml-drawer" data-yaml-src="maps/${stem}.map.yaml">
           <summary>View <code>rt-linkmap/v1</code> YAML source (<code>maps/${stem}.map.yaml</code>)</summary>

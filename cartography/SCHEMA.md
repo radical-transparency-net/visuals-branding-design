@@ -88,9 +88,24 @@ Edges are declared as a mapping keyed by `"<from>-><to>"`. When multiple directe
   - **Relative compass steps** from the previous point (starting at `from`): `E`, `W`, `NE`, `SE`, `NW`, `SW` (1 hex step = `1 DX`, parity-aware), `N` / `S` (1 vertical jump = 2 rows). Example: `[4NE, $]`, `[6NE, $, 3E]`.
   - **Absolute cell coordinates**: `[col, row]`.
   - **Inline `$` marker**: sets `label.seg` to the straight span immediately following `$` (e.g., `[2E, $]` places the label on the span after `2E`). Without `$` or `label.seg`, the longest span is used.
-- **Automatic corridor bundling & `lane: k/N`**:
+- **Automatic corridor bundling & `lane: k/N` or `{ at-start, at-end }`**:
   - Opposite pairs (`A->B` and `B->A`) and shared collinear prefix/suffix corridors automatically receive non-crossing symmetric lanes.
-  - When a manual override is needed, prefer 1-based slot notation `lane: k/N` (e.g., `1/2`, `2/3`).
+  - Shorthand `lane: k/N` (e.g., `1/2`, `2/3`, or `1/1` centered) applies the same slot to both ends of the edge.
+  - To fan out cleanly into centered station arrivals (or merge into a corridor from centered departures), pass a mapping `lane: { at-start?, at-end? }`; any omitted or `null` endpoint defaults to centered (`1/1` / `0`).
+
+**Lane Ordering Convention (`1/N` to `N/N`):**  
+Looking along the edge's direction of travel (`from → to`), slots always order from **`1/N` (left of travel / negative offset)** to **`N/N` (right of travel / positive offset)**. On a station hex rim, departing lanes (`at-start`) run **clockwise** (`1/N → N/N`), whereas arriving lanes (`at-end`) run **counter-clockwise** so a uniform `lane: k/N` stays on the same side of the track without crossing itself:
+
+| Travel Bearing | `1/N` (Left of Travel) | `N/N` (Right of Travel) |
+| :--- | :--- | :--- |
+| `E` (→) | Top (`N`) | Bottom (`S`) |
+| `SE` (↘) | Upper-right (`NE`) | Lower-left (`SW`) |
+| `S` (↓) | Right (`E`) | Left (`W`) |
+| `SW` (↙) | Lower-right (`SE`) | Upper-left (`NW`) |
+| `W` (←) | Bottom (`S`) | Top (`N`) |
+| `NW` (↖) | Lower-left (`SW`) | Upper-right (`NE`) |
+| `N` (↑) | Left (`W`) | Right (`E`) |
+| `NE` (↗) | Upper-left (`NW`) | Lower-right (`SE`) |
 
 ---
 

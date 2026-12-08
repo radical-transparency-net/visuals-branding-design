@@ -394,7 +394,7 @@ edges:
       {
         stem: "ex02-routes-and-corridors",
         title: "Example 02: Compass Routes, $ Marker & Corridors",
-        summary: "Compass steps (4NE, 5E), inline $ label anchor, list edges, auto corridor bundling, and lane: 1/2",
+        summary: "Compass steps (4NE, 5E), inline $ label anchor, list edges, auto corridor bundling, and lane: { at-start }",
         yaml: `schema: rt-linkmap/v1
 id: ex02-routes-and-corridors
 title: "Example 02: Compass Routes, $ Marker & Corridors"
@@ -425,8 +425,8 @@ edges:
       label: { side: right }
     - type: rel/alternate?
       route: [4NE, $, 5E]            # pure compass steps + '$' on top span
-      label: { text: "rel=alternate (slot 1/2)", side: top }
-      lane: 1/2                      # explicit k/N slot override
+      label: { text: "rel=alternate (at-start: 1/2)", side: top }
+      lane: { at-start: 1/2 }        # depart in slot 1/2, arrive centered
   hub->spec_b:
     type: rel/service-doc
     route: [$, 7E]                   # shares horizontal corridor with spec_a

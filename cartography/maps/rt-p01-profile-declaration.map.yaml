@@ -2,31 +2,11 @@ schema: rt-linkmap/v1
 id: rt-p01-profile-declaration
 title: "RT-P01: Profile Declaration"
 
-zones:
-  lvl2:
-    shape: hex_hull
-    nodes: [profile, prof_desc]
-    pad: 1.0dx
-    shade: 0
-    label: { text: "@LVL2 :: DESCRIPTION", edge: SW, side: inside }
-  lvl1:
-    shape: hex_hull
-    nodes: [profile, prof_type]
-    pad: 1.0dx
-    shade: 0
-    label: { text: "@LVL1 :: TYPE", edge: NW, side: inside }
-  lvl0:
-    shape: hex_hull
-    nodes: [profile, resource]
-    pad: 1.0dx
-    shade: 0
-    label: { text: "@LVL0 :: DECLARATION", edge: SW, side: inside }
-
 nodes:
   resource:
     at: [0, 4]
     type: resource
-    label: { text: "<resource-uri>", pos: W }
+    label: { text: "<resource-uri>", pos: SW }
   profile:
     at: [4, 4]
     type: profile+
@@ -34,11 +14,11 @@ nodes:
   prof_type:
     at: [6, 0]
     type: concept
-    label: { text: "<http://www.w3.org/ns/dx/prof/Profile>", pos: E }
+    label: { text: "<http://www.w3.org/ns/dx/prof/Profile>", pos: SE }
   prof_desc:
     at: [6, 8]
     type: metadata
-    label: { text: "<profile-description-uri>", pos: E }
+    label: { text: "<profile-description-uri>", pos: NE }
 
 edges:
   resource->profile: rel/profile
@@ -48,3 +28,23 @@ edges:
   profile->prof_desc:
     type: rel/describedby
     label: { side: left }
+
+zones:
+  lvl0:
+    shape: hex_hull
+    nodes: [profile, resource]
+    pad: 1.0dx
+    shade: 2
+    label: { text: "@LVL0 :: DECLARATION", edge: NW, side: inside, at: 0.5 }
+  lvl1:
+    shape: hex_hull
+    nodes: [resource, profile, prof_type]
+    pad: 1.0dx
+    shade: 1
+    label: { text: "@LVL1 :: TYPE", edge: NW, side: inside, at: 0.8 }
+  lvl2:
+    shape: hex_hull
+    nodes: [resource, profile, prof_type, prof_desc]
+    pad: 1.0dx
+    shade: 0
+    label: { text: "@LVL2 :: DESCRIPTION", edge: SW, side: inside, at: 0.8 }

@@ -91,6 +91,13 @@
       "type": "string",
       "enum": ["left", "center", "right"]
     },
+    "laneSlot": {
+      "description": "1-based slot 'k/N' or numeric lane offset; ordered 1/N (left of travel / clockwise on departing hex rim) to N/N (right of travel).",
+      "oneOf": [
+        { "type": "number" },
+        { "type": "string", "pattern": "^\\d+/\\d+$" }
+      ]
+    },
     "node": {
       "type": "object",
       "required": ["at", "type"],
@@ -211,9 +218,28 @@
           }
         },
         "lane": {
+          "description": "Track slot applied to both ends, or split '{ at-start, at-end }' mapping (omitted/null defaults to centered 1/1). Slots run 1/N (left of travel / clockwise at departure) to N/N (right of travel).",
           "oneOf": [
-            { "type": "number" },
-            { "type": "string", "pattern": "^\\d+/\\d+$" }
+            { "$ref": "#/$defs/laneSlot" },
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "at-start": {
+                  "oneOf": [
+                    { "$ref": "#/$defs/laneSlot" },
+                    { "type": "null" }
+                  ]
+                },
+                "at-end": {
+                  "oneOf": [
+                    { "$ref": "#/$defs/laneSlot" },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            }
           ]
         }
       }

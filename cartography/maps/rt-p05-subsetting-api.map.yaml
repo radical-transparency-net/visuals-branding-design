@@ -20,21 +20,17 @@ nodes:
     type: catalog+
     label: { text: "<api-catalog-uri>", pos: S }
   svc_desc:
-    at: [9, 3]
+    at: [9, 4]
     type: metadata
-    label: { text: "<...>", pos: E }
   svc_doc:
-    at: [10, 4]
+    at: [9, 5]
     type: metadata
-    label: { text: "<...>", pos: E }
   svc_meta:
-    at: [10, 5]
+    at: [10, 6]
     type: metadata
-    label: { text: "<...>", pos: E }
   svc_status:
-    at: [11, 6]
+    at: [10, 7]
     type: metadata
-    label: { text: "<...>", pos: E }
 
 edges:
   fragment->base_api:
@@ -57,19 +53,25 @@ edges:
     label: { offset: 13px }
   base_api->svc_desc:
     type: rel/service-desc
-    route: [1NE, $]
-    label: { side: top, offset: 11px }
+    lane:
+      at-start: 1/4
+    route: [2E, $]
+    label: { side: top, at: 0.43, offset: 15px }
   base_api->svc_doc:
     type: rel/service-doc
-    lane: 1/3
-    label: { side: top, at: 0.65, offset: 11px }
+    lane:
+      at-start: 2/4
+    route: [2E, 1SE, $]
+    label: { side: top, at: 0.4, offset: 11px }
   base_api->svc_meta:
     type: rel/service-meta
-    route: [2E, 1SE, $]
-    lane: 2/3
-    label: { side: top, offset: 11px }
+    route: [2E, 2SE, $]
+    lane:
+      at-start: 3/4
+    label: { side: top, at: 0.4, offset: 11px }
   base_api->svc_status:
     type: rel/status
-    route: [1E, 2SE, $]
-    lane: 3/3
-    label: { side: bottom, offset: 11px }
+    route: [2E, 3SE, $]
+    lane:
+      at-start: 4/4
+    label: { side: top, offset: 11px }

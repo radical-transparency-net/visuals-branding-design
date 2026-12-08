@@ -23,6 +23,8 @@ from rt_plot.lattice import (
     hex_to_px,
     is_lattice_angle,
     obbs_intersect,
+    offset_polyline_endpoints,
+    parse_lane_endpoints,
     parse_lane_spec,
     parse_length,
     segment_intersects_obb,
@@ -67,6 +69,97 @@ class LatticeGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(parse_lane_spec("1/2"), -0.9)
         self.assertAlmostEqual(parse_lane_spec("2/2"), 0.9)
         self.assertAlmostEqual(parse_lane_spec("2/3"), 0.0)
+        self.assertEqual(parse_lane_endpoints("1/3"), (-0.75, -0.75))
+        self.assertEqual(parse_lane_endpoints(0.5), (0.5, 0.5))
+        self.assertEqual(parse_lane_endpoints({"at-start": "1/3", "at-end": "1/1"}), (-0.75, 0.0))
+        self.assertEqual(parse_lane_endpoints({"at-start": "1/3"}), (-0.75, 0.0))
+        self.assertEqual(parse_lane_endpoints({"at-end": "2/2"}), (0.0, 0.9))
+        self.assertEqual(parse_lane_endpoints({"at-start": None, "at-end": None}), (0.0, 0.0))
+        with self.assertRaises(ValueError):
+            parse_lane_endpoints({"at-middle": "1/2"})
+
+    def test_split_endpoint_offsets_stay_on_lattice(self) -> None:
+        r = 26.0
+        # Multi-segment E -> SE -> E fan-out (depart at slot, arrive centered)
+        p0, p1, p2, p3 = (
+            hex_to_px(0, 4, r),
+            hex_to_px(1, 4, r),
+            hex_to_px(2, 6, r),
+            hex_to_px(5, 6, r),
+        )
+        out_fan, jog_fan = offset_polyline_endpoints([p0, p1, p2, p3], 7.125, 0.0)
+        self.assertIsNone(jog_fan)
+        self.assertEqual(out_fan[-1], p3)
+        self.assertNotEqual(out_fan[0], p0)
+        # Middle SE segment stays shifted by off_start until the final corner transition
+        se_dx, se_dy = p2[0] - p1[0], p2[1] - p1[1]
+        se_len = math.hypot(se_dx, se_dy)
+        se_nx, se_ny = -se_dy / se_len, se_dx / se_len
+        self.assertAlmostEqual(
+            (out_fan[1][0] - p1[0]) * se_nx + (out_fan[1][1] - p1[1]) * se_ny,
+            7.125,
+            places=5,
+        )
+        for a, b in zip(out_fan, out_fan[1:]):
+            self.assertTrue(is_lattice_angle(b[0] - a[0], b[1] - a[1]))
+
+        # Multi-segment fan-in (depart centered, arrive offset)
+        out_in, jog_in = offset_polyline_endpoints([p0, p1, p2, p3], 0.0, -7.125)
+        self.assertIsNone(jog_in)
+        self.assertEqual(out_in[0], p0)
+        self.assertNotEqual(out_in[-1], p3)
+        self.assertAlmostEqual(
+            (out_in[1][0] - p1[0]) * se_nx + (out_in[1][1] - p1[1]) * se_ny,
+            -7.125,
+            places=5,
+        )
+        for a, b in zip(out_in, out_in[1:]):
+            self.assertTrue(is_lattice_angle(b[0] - a[0], b[1] - a[1]))
+
+        # Straight single-segment edges along E, NE, and S with centered arrival
+        straight_cases = [
+            (hex_to_px(0, 4, r), hex_to_px(6, 4, r)),
+            (hex_to_px(0, 4, r), hex_to_px(*step_compass(0, 4, "NE", 4), r)),
+            (hex_to_px(0, 0, r), hex_to_px(0, 6, r)),
+        ]
+        for sa, sb in straight_cases:
+            out_s, jog_s = offset_polyline_endpoints([sa, sb], -7.125, 0.0)
+            self.assertEqual(jog_s, 1)
+            self.assertEqual(len(out_s), 4)
+            self.assertNotEqual(out_s[0], sa)
+            self.assertAlmostEqual(out_s[-1][0], sb[0], places=6)
+            self.assertAlmostEqual(out_s[-1][1], sb[1], places=6)
+            for a, b in zip(out_s, out_s[1:]):
+                self.assertTrue(is_lattice_angle(b[0] - a[0], b[1] - a[1]))
+
+        # 4-track 2E -> SE corridor bundle (1/4 collinear + 2/4..4/4 turning) has zero crossings
+        tokens = load_tokens()
+        bundle_spec = parse_map_dict(
+            {
+                "id": "bundle-4track",
+                "title": "4-track bundle",
+                "nodes": {
+                    "api": {"at": [4, 4], "type": "api+"},
+                    "s1": {"at": [9, 4], "type": "metadata"},
+                    "s2": {"at": [9, 5], "type": "metadata"},
+                    "s3": {"at": [10, 6], "type": "metadata"},
+                    "s4": {"at": [10, 7], "type": "metadata"},
+                },
+                "edges": {
+                    "api->s1": {"type": "rel/service-desc", "route": ["2E", "$"], "lane": {"at-start": "1/4"}, "label": False},
+                    "api->s2": {"type": "rel/service-doc", "route": ["2E", "1SE", "$"], "lane": {"at-start": "2/4"}, "label": False},
+                    "api->s3": {"type": "rel/service-meta", "route": ["2E", "2SE", "$"], "lane": {"at-start": "3/4"}, "label": False},
+                    "api->s4": {"type": "rel/status", "route": ["2E", "3SE", "$"], "lane": {"at-start": "4/4"}, "label": False},
+                },
+            },
+            tokens,
+        )
+        rep_bundle = validate_map(bundle_spec, tokens)
+        self.assertTrue(rep_bundle.strict_ok, msg=str(rep_bundle.issues))
+        assert rep_bundle.layout is not None
+        diag_lines = [th.spans[1] for th in rep_bundle.layout.threads]
+        diag_start_xs = [span[0][0] for span in diag_lines]
+        self.assertEqual(len({round(x, 2) for x in diag_start_xs}), 4)
 
     def test_trim_polyline_to_hex_rims(self) -> None:
         src = (0.0, 0.0)
@@ -218,6 +311,34 @@ edges:
         )
         rep_lbl = validate_map(spec_lbl, self.tokens)
         self.assertIn("label_overlap", {i.code for i in rep_lbl.issues})
+
+    def test_validator_rejects_invalid_zone_shade_and_unknown_nodes(self) -> None:
+        for bad_shade in (0.5, True, 3):
+            spec_bad = parse_map_dict(
+                {
+                    "id": "bad-zone",
+                    "title": "Bad Zone",
+                    "nodes": {"a": {"at": [0, 0], "type": "resource"}},
+                    "zones": {"z": {"nodes": ["a"], "shade": bad_shade}},
+                },
+                self.tokens,
+            )
+            rep = validate_map(spec_bad, self.tokens)
+            self.assertFalse(rep.ok)
+            self.assertIn("semantic", {i.code for i in rep.issues})
+
+        spec_missing_node = parse_map_dict(
+            {
+                "id": "bad-zone-node",
+                "title": "Bad Zone Node",
+                "nodes": {"a": {"at": [0, 0], "type": "resource"}},
+                "zones": {"z": {"nodes": ["a", "ghost"], "shade": 1}},
+            },
+            self.tokens,
+        )
+        rep_node = validate_map(spec_missing_node, self.tokens)
+        self.assertFalse(rep_node.ok)
+        self.assertIn("semantic", {i.code for i in rep_node.issues})
 
 
 class CanonicalMapsIntegrationTests(unittest.TestCase):

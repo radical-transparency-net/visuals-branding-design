@@ -13,7 +13,7 @@ from rt_plot.lattice import (
     Point,
     hex_to_px,
     parse_compass_step,
-    parse_lane_spec,
+    parse_lane_endpoints,
     slot_offsets,
     step_compass,
 )
@@ -90,7 +90,13 @@ class Thread:
     params: str | None = None
     route: tuple[Point, ...] = ()
     lane: float = 0.0
+    lane_end: float | None = None
     label_seg: int | None = None
+
+    @property
+    def resolved_lane_end(self) -> float:
+        """Target-end lane offset (defaults to `lane` for uniform tracks)."""
+        return self.lane if self.lane_end is None else self.lane_end
     label_at: float = 0.5
     label_side: str = "top"
     label_offset: str | float = "12.5px"
@@ -292,7 +298,9 @@ def _bundle_corridors(
                 paired.add(i)
                 paired.add(j)
                 r_i["lane"] = -0.9
+                r_i["lane_end"] = -0.9
                 r_j["lane"] = -0.9
+                r_j["lane_end"] = -0.9
                 for rec in (r_i, r_j):
                     if rec["explicit_side"] is None:
                         pts = rec["grid_pts"]
@@ -339,6 +347,7 @@ def _bundle_corridors(
         slots = slot_offsets(len(lengths))
         for (_, idx), slot in zip(lengths, slots):
             edge_records[idx]["lane"] = slot
+            edge_records[idx]["lane_end"] = slot
             bundled.add(idx)
 
     # 3. Shared-suffix merge corridors (same tgt, same final unit vector)
@@ -379,6 +388,7 @@ def _bundle_corridors(
         slots = slot_offsets(len(lengths))
         for (_, idx), slot in zip(lengths, slots):
             edge_records[idx]["lane"] = slot
+            edge_records[idx]["lane_end"] = slot
 
 
 def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
@@ -488,7 +498,13 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     label_dx = float(lbl_raw.get("dx", 0.0))
                     label_dy = float(lbl_raw.get("dy", 0.0))
 
-            explicit_lane = parse_lane_spec(ed["lane"]) if "lane" in ed else None
+            if "lane" in ed and ed["lane"] is not None:
+                lane_start, lane_end = parse_lane_endpoints(ed["lane"])
+                explicit_lane: tuple[float, float] | None = (lane_start, lane_end)
+            else:
+                explicit_lane = None
+                lane_start = 0.0
+                lane_end = 0.0
 
             if src in stations and tgt in stations:
                 grid_pts = [
@@ -510,7 +526,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     "params": params,
                     "route": tuple(route_pts),
                     "explicit_lane": explicit_lane,
-                    "lane": explicit_lane if explicit_lane is not None else 0.0,
+                    "lane": lane_start,
+                    "lane_end": lane_end,
                     "label_seg": label_seg,
                     "label_at": label_at,
                     "explicit_side": explicit_side,
@@ -538,6 +555,7 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             params=rec["params"],
             route=rec["route"],
             lane=rec["lane"],
+            lane_end=rec["lane_end"],
             label_seg=rec["label_seg"],
             label_at=rec["label_at"],
             label_side=rec["label_side"],

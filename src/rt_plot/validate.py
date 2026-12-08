@@ -90,6 +90,28 @@ def validate_map(spec: MapSpec, tokens: Tokens) -> ValidationReport:
                 ValidationIssue("error", "semantic", f"Edge #{th.index} has unknown style {th.style!r}.")
             )
 
+    max_shade = len(tokens.surfaces["light"].zone_opacities) - 1
+    for zn in spec.zones:
+        if "shade" in zn.raw:
+            raw_shade = zn.raw["shade"]
+            if isinstance(raw_shade, bool) or not isinstance(raw_shade, int) or not (0 <= raw_shade <= max_shade):
+                issues.append(
+                    ValidationIssue(
+                        "error",
+                        "semantic",
+                        f"Zone {zn.id!r} has invalid shade {raw_shade!r}; expected integer tier 0..{max_shade}.",
+                    )
+                )
+        for nid in zn.raw.get("nodes", []):
+            if nid not in spec.stations:
+                issues.append(
+                    ValidationIssue(
+                        "error",
+                        "semantic",
+                        f"Zone {zn.id!r} references unknown station {nid!r}.",
+                    )
+                )
+
     if any(i.severity == "error" and i.code == "semantic" for i in issues):
         return ValidationReport(map_id=spec.id, issues=tuple(issues), layout=None)
 

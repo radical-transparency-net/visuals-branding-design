@@ -157,6 +157,21 @@ def parse_lane_spec(raw: str | int | float) -> float:
     return float(raw)
 
 
+def parse_lane_endpoints(raw: Any) -> tuple[float, float]:
+    """Parse `lane` shorthand or `{at-start, at-end}` dict into `(start, end)` offsets."""
+    if raw is None:
+        return (0.0, 0.0)
+    if isinstance(raw, dict):
+        unknown = set(raw.keys()) - {"at-start", "at-end"}
+        if unknown:
+            raise ValueError(f"Unknown lane key(s) {sorted(unknown)!r}; expected 'at-start' and/or 'at-end'.")
+        start = 0.0 if raw.get("at-start") is None else parse_lane_spec(raw["at-start"])
+        end = 0.0 if raw.get("at-end") is None else parse_lane_spec(raw["at-end"])
+        return (start, end)
+    val = parse_lane_spec(raw)
+    return (val, val)
+
+
 def _step_diag_one(col: float, row: float, direction: str) -> tuple[float, float]:
     is_odd = (int(round(row)) % 2) != 0
     if direction == "NE":
@@ -222,30 +237,142 @@ def _line_intersect(p1: Point, p2: Point, p3: Point, p4: Point) -> Point | None:
     return (px, py)
 
 
+def offset_polyline_endpoints(
+    pts: list[Point], off_start: float, off_end: float
+) -> tuple[list[Point], int | None]:
+    """Offset a polyline perpendicularly, supporting split `(off_start, off_end)` lanes on the lattice."""
+    if len(pts) < 2 or (abs(off_start) < 1e-6 and abs(off_end) < 1e-6):
+        return (list(pts), None)
+
+    if abs(off_start - off_end) < 1e-6:
+        offset = off_start
+        shifted_segs: list[tuple[Point, Point]] = []
+        for i in range(len(pts) - 1):
+            ax, ay = pts[i]
+            bx, by = pts[i + 1]
+            dx, dy = bx - ax, by - ay
+            seg_len = math.hypot(dx, dy) or 1.0
+            nx, ny = -dy / seg_len, dx / seg_len
+            shifted_segs.append(((ax + nx * offset, ay + ny * offset), (bx + nx * offset, by + ny * offset)))
+
+        out: list[Point] = [shifted_segs[0][0]]
+        for i in range(len(shifted_segs) - 1):
+            s1, s2 = shifted_segs[i], shifted_segs[i + 1]
+            inter = _line_intersect(s1[0], s1[1], s2[0], s2[1])
+            if inter is None or math.hypot(inter[0] - s1[1][0], inter[1] - s1[1][1]) > abs(offset) * 3.0:
+                out.append((0.5 * (s1[1][0] + s2[0][0]), 0.5 * (s1[1][1] + s2[0][1])))
+            else:
+                out.append(inter)
+        out.append(shifted_segs[-1][1])
+        return (out, None)
+
+    units: list[Point] = []
+    for i in range(len(pts) - 1):
+        dx = pts[i + 1][0] - pts[i][0]
+        dy = pts[i + 1][1] - pts[i][1]
+        seg_len = math.hypot(dx, dy) or 1.0
+        units.append((dx / seg_len, dy / seg_len))
+
+    non_collinear = [
+        i
+        for i in range(1, len(pts) - 1)
+        if abs(units[i - 1][0] * units[i][1] - units[i - 1][1] * units[i][0]) > 1e-3
+    ]
+
+    if non_collinear:
+        k_corner = non_collinear[-1] if abs(off_end) <= abs(off_start) else non_collinear[0]
+        max_abs = max(abs(off_start), abs(off_end))
+        shifted_segs = []
+        for j in range(len(pts) - 1):
+            ax, ay = pts[j]
+            bx, by = pts[j + 1]
+            tx, ty = units[j]
+            nx, ny = -ty, tx
+            off = off_start if j < k_corner else off_end
+            shifted_segs.append(((ax + nx * off, ay + ny * off), (bx + nx * off, by + ny * off)))
+
+        out = [shifted_segs[0][0]]
+        for i in range(len(shifted_segs) - 1):
+            s1, s2 = shifted_segs[i], shifted_segs[i + 1]
+            inter = _line_intersect(s1[0], s1[1], s2[0], s2[1])
+            if inter is None or math.hypot(inter[0] - s1[1][0], inter[1] - s1[1][1]) > max_abs * 4.0:
+                out.append((0.5 * (s1[1][0] + s2[0][0]), 0.5 * (s1[1][1] + s2[0][1])))
+            else:
+                out.append(inter)
+        out.append(shifted_segs[-1][1])
+        return (out, None)
+
+    # Collinear or single-segment path: insert a 60°/30° on-lattice jog transitioning off_start -> off_end.
+    dx_all = pts[-1][0] - pts[0][0]
+    dy_all = pts[-1][1] - pts[0][1]
+    all_len = math.hypot(dx_all, dy_all) or 1.0
+    tx, ty = dx_all / all_len, dy_all / all_len
+    nx, ny = -ty, tx
+
+    delta = off_end - off_start
+    ang_mod = abs(math.degrees(math.atan2(ty, tx))) % 180.0
+    slope_factor = math.sqrt(3.0) if abs(ang_mod - 90.0) < 5.0 else (1.0 / math.sqrt(3.0))
+    run_forward = abs(delta) * slope_factor
+
+    if len(pts) == 2:
+        anchor = (0.5 * (pts[0][0] + pts[1][0]), 0.5 * (pts[0][1] + pts[1][1]))
+        jog_seg_idx = 1
+        half_len = 0.5 * math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
+        min_s, max_s = -0.8 * half_len, 0.8 * half_len
+        s_start = -0.5 * run_forward
+        s_end = 0.5 * run_forward
+    else:
+        k_idx = len(pts) - 2 if abs(off_end) <= abs(off_start) else 1
+        anchor = pts[k_idx]
+        jog_seg_idx = k_idx
+        prev_len = math.hypot(pts[k_idx][0] - pts[k_idx - 1][0], pts[k_idx][1] - pts[k_idx - 1][1])
+        next_len = math.hypot(pts[k_idx + 1][0] - pts[k_idx][0], pts[k_idx + 1][1] - pts[k_idx][1])
+        min_s, max_s = -0.8 * prev_len, 0.8 * next_len
+        s_sign = 1.0 if delta > 0 else -1.0
+        if abs(off_end) <= abs(off_start):
+            s_start = -s_sign * off_start * slope_factor
+            s_end = s_start + run_forward
+        else:
+            s_end = s_sign * off_end * slope_factor
+            s_start = s_end - run_forward
+
+    span_max = max_s - min_s
+    if run_forward > span_max and span_max > 1e-6:
+        mid_s = 0.5 * (s_start + s_end)
+        s_start = mid_s - 0.5 * span_max
+        s_end = mid_s + 0.5 * span_max
+    if s_start < min_s:
+        shift = min_s - s_start
+        s_start += shift
+        s_end = min(max_s, s_end + shift)
+    elif s_end > max_s:
+        shift = s_end - max_s
+        s_end -= shift
+        s_start = max(min_s, s_start - shift)
+
+    j1 = (anchor[0] + tx * s_start + nx * off_start, anchor[1] + ty * s_start + ny * off_start)
+    j2 = (anchor[0] + tx * s_end + nx * off_end, anchor[1] + ty * s_end + ny * off_end)
+
+    if len(pts) == 2:
+        return (
+            [
+                (pts[0][0] + nx * off_start, pts[0][1] + ny * off_start),
+                j1,
+                j2,
+                (pts[1][0] + nx * off_end, pts[1][1] + ny * off_end),
+            ],
+            jog_seg_idx,
+        )
+
+    out = [(p[0] + nx * off_start, p[1] + ny * off_start) for p in pts[:jog_seg_idx]]
+    out.extend([j1, j2])
+    out.extend([(p[0] + nx * off_end, p[1] + ny * off_end) for p in pts[jog_seg_idx + 1 :]])
+    return (out, jog_seg_idx)
+
+
 def offset_polyline(pts: list[Point], offset: float) -> list[Point]:
     """Offset a polyline perpendicularly using the right-hand SVG normal `(-ty, tx)`."""
-    if abs(offset) < 1e-6 or len(pts) < 2:
-        return list(pts)
-
-    shifted_segs: list[tuple[Point, Point]] = []
-    for i in range(len(pts) - 1):
-        ax, ay = pts[i]
-        bx, by = pts[i + 1]
-        dx, dy = bx - ax, by - ay
-        seg_len = math.hypot(dx, dy) or 1.0
-        nx, ny = -dy / seg_len, dx / seg_len
-        shifted_segs.append(((ax + nx * offset, ay + ny * offset), (bx + nx * offset, by + ny * offset)))
-
-    out: list[Point] = [shifted_segs[0][0]]
-    for i in range(len(shifted_segs) - 1):
-        s1, s2 = shifted_segs[i], shifted_segs[i + 1]
-        inter = _line_intersect(s1[0], s1[1], s2[0], s2[1])
-        if inter is None or math.hypot(inter[0] - s1[1][0], inter[1] - s1[1][1]) > abs(offset) * 3.0:
-            out.append((0.5 * (s1[1][0] + s2[0][0]), 0.5 * (s1[1][1] + s2[0][1])))
-        else:
-            out.append(inter)
-    out.append(shifted_segs[-1][1])
-    return out
+    return offset_polyline_endpoints(pts, offset, offset)[0]
 
 
 def trim_polyline_to_hexes(

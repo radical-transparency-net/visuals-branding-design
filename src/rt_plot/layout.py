@@ -14,7 +14,7 @@ from rt_plot.lattice import (
     compute_zone_geometry,
     fmt,
     hex_to_px,
-    offset_polyline,
+    offset_polyline_endpoints,
     parse_length,
     pointy_hex_vertices,
     trim_polyline_to_hexes,
@@ -364,7 +364,9 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         tgt_c = grid_station_pos[th.tgt]
         raw_pts = [src_c] + [hex_to_px(c, r, grid_r) for c, r in th.route] + [tgt_c]
 
-        shifted = offset_polyline(raw_pts, th.lane * lane_step)
+        shifted, jog_seg_idx = offset_polyline_endpoints(
+            raw_pts, th.lane * lane_step, th.resolved_lane_end * lane_step
+        )
         src_rim = grid_station_outer_r[th.src] + 1.5
         tgt_rim = grid_station_outer_r[th.tgt] + 2.2
         trimmed = trim_polyline_to_hexes(shifted, src_c, src_rim, tgt_c, tgt_rim)
@@ -401,6 +403,8 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         th_lbl: LabelLayout | None = None
         if th.label and spans:
             seg_idx = th.label_seg
+            if seg_idx is not None and jog_seg_idx is not None and seg_idx >= jog_seg_idx:
+                seg_idx += 1
             if seg_idx is None:
                 seg_idx = max(
                     range(len(spans)),

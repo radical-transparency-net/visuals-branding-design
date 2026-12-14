@@ -1,0 +1,67 @@
+schema: rt-linkmap/v1
+id: rt-p03-content-negotiation-menu
+title: "RT-P03: Content Negotiation Menu"
+
+nodes:
+  concept:
+    at: [0, 4]
+    type: concept+
+    label: { text: "<concept-uri>", pos: W }
+  variant1:
+    at: [5, 2]
+    type: representation
+    label: { text: "<variant1-uri>", pos: [NE, 0px, 4px] }
+  variant2:
+    at: [6, 4]
+    type: representation
+    label: { text: "<variant2-uri>", pos: [NE, 0px, 4px] }
+  variant3:
+    at: [7, 6]
+    type: representation
+    label: { text: "<variant3-uri>", pos: [SE, 0px, -2px] }
+  linkset:
+    at: [11, 4]
+    type: linkset
+    label: { text: "<variant-menu-linkset-uri>", pos: E }
+
+edges:
+  concept->variant1:
+    - type: redirect/303
+      route: [4NE, $, 2E]
+      label: { side: top, offset: 13px }
+    - type: rel/alternate
+      route: [2NE, $]
+      label: { text: "rel=alternate; ...", side: top }
+  variant1->concept:
+    type: rel/self
+    route: [$, 4W]
+    label: { side: bottom }
+  concept->variant2:
+    type: rel/alternate
+    label: false
+  variant2->concept:
+    type: rel/self
+    label: false
+  concept->variant3:
+    type: rel/alternate
+    route: [2SE, $]
+    label: false
+  variant3->concept:
+    type: rel/self
+    route: [$, 6W]
+    label: false
+  variant1->linkset:
+    type: rel/linkset
+    route: [$, 5E]
+    label: { side: bottom, at: 0.55 }
+  variant2->linkset:
+    type: rel/linkset
+    label: false
+  variant3->linkset:
+    type: rel/linkset
+    route: [$, 3E]
+    label: false
+  concept->linkset:
+    type: rel/linkset
+    route: [2S, $, 9E]
+    label: { side: bottom }

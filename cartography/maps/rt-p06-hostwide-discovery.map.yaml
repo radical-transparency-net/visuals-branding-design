@@ -1,0 +1,107 @@
+schema: rt-linkmap/v1
+id: rt-p06-hostwide-discovery
+title: "RT-P06: Host-wide Discovery"
+
+nodes:
+  any_res:
+    at: [0, 0]
+    type: resource
+    label: { text: "</**/any-resource>", pos: W }
+  hostname:
+    at: [5, 0]
+    type: robots
+    label: { text: "<http://hostname/>", pos: E }
+  robots_txt:
+    at: [5, 2]
+    type: robots
+    label: { text: "</robots.txt>", pos: NW }
+  sm1:
+    at: [3, 4]
+    type: sitemap
+  sm2:
+    at: [5, 4]
+    type: sitemap
+  sm3:
+    at: [7, 4]
+    type: sitemap
+    label: { text: "</**/some-sitemap.xml>", pos: E }
+  res1:
+    at: [2, 6]
+    type: resource
+  res2:
+    at: [4, 6]
+    type: resource
+  res3:
+    at: [6, 6]
+    type: resource
+  res4:
+    at: [8, 6]
+    type: resource
+    label: { text: "</**/some-resource>", pos: E }
+  lnk1:
+    at: [0, 10]
+    type: metadata
+  lnk2:
+    at: [4, 10]
+    type: metadata
+  lnk3:
+    at: [6, 10]
+    type: metadata
+  lnk4:
+    at: [8, 10]
+    type: metadata
+  lnk5:
+    at: [10, 10]
+    type: metadata
+    label: { text: "< ... >", pos: E }
+
+edges:
+  any_res->hostname: robots/derived
+  hostname->robots_txt: robots
+  robots_txt->sm1:
+    type: robots/sitemap
+    route: [1W, $]
+    label: { side: left, offset: 13px }
+  robots_txt->sm2: robots
+  robots_txt->sm3:
+    type: robots
+    route: [1E]
+  sm1->res1:
+    type: sitemap/loc
+    label: { side: left, offset: 12px }
+  sm1->res2:
+    type: sitemap/loc
+    label: false
+  sm2->res2:
+    type: sitemap/loc
+    label: false
+  sm2->res3:
+    type: sitemap/loc
+    label: { side: left, offset: 12px }
+  sm3->res3:
+    type: sitemap/loc
+    label: false
+  sm3->res4:
+    type: sitemap/loc
+    label: { side: right, offset: 12px }
+  res1->lnk1:
+    type: rs/ln
+    label: { side: left, offset: 13px }
+  res1->lnk2:
+    type: rs/ln
+    label: false
+  res2->lnk2:
+    type: rs/ln
+    label: false
+  res3->lnk2:
+    type: rs/ln
+    label: false
+  res4->lnk3:
+    type: rs/ln
+    label: false
+  res4->lnk4:
+    type: rs/ln
+    label: false
+  res4->lnk5:
+    type: rs/ln
+    label: { side: right, offset: 13px }

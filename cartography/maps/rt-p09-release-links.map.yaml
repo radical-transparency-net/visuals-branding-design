@@ -1,0 +1,84 @@
+schema: rt-linkmap/v1
+id: rt-p09-release-links
+title: "RT-P09: Release Links"
+
+nodes:
+  ds_pid:
+    at: [1, 0]
+    type: pid
+    label: { text: "<dataset-pid-uri>", pos: W }
+  ds_curr:
+    at: [6, 2]
+    type: version+
+    label: { text: "<dataset-current-uri>", pos: W }
+  ds_prev:
+    at: [12, 4]
+    type: version
+    label: { text: "<dataset-previous-uri>", pos: S }
+  ds_hist:
+    at: [14, 0]
+    type: version
+    label: { text: "<dataset-history-uri>", pos: E }
+  api_pid:
+    at: [2, 6]
+    type: pid
+    label: { text: "<api-pid-uri>", pos: W }
+  api_curr:
+    at: [8, 6]
+    type: api+
+    label: { text: "<api-current-uri>", pos: E }
+  prof_pid:
+    at: [1, 10]
+    type: pid
+    label: { text: "<profile-pid-uri>", pos: W }
+  prof_curr:
+    at: [6, 10]
+    type: profile+
+    label: { text: "<profile-current-uri>", pos: [SE, 2px, 0px] }
+  prof_prev:
+    at: [12, 12]
+    type: profile
+    label: { text: "<profile-previous-uri>", pos: S }
+
+edges:
+  ds_pid->ds_curr:
+    type: rel/latest-version
+    route: [$, 4E]
+    lane: 0.45
+    label: { side: bottom, offset: 12px }
+  ds_curr->ds_prev:
+    type: rel/predecessor-version
+    route: [$, 5E]
+    lane: 0.65
+    label: { at: 0.52, side: bottom, offset: 12px }
+  ds_pid->ds_hist:
+    type: rel/version-history
+    lane: -0.45
+    label: { side: top, offset: 12px }
+  ds_curr->ds_hist:
+    type: rel/version-history
+    route: [$, 7E]
+    lane: -0.55
+    label: { side: top, at: 0.55, offset: 12px }
+  ds_prev->ds_hist:
+    type: rel/version-history
+    label: { side: right, offset: 13px }
+  api_pid->api_curr:
+    type: rel/latest-version
+    label: { side: bottom, offset: 12px }
+  api_curr->ds_curr:
+    type: rel/cite-as
+    label: { side: right, offset: 13px }
+  api_curr->prof_curr:
+    type: rel/profile
+    label: { side: right, offset: 13px }
+  prof_pid->prof_curr: rel/latest-version
+  prof_curr->prof_pid: rel/schema:hasPart
+  prof_curr->prof_prev:
+    type: rel/predecessor-version
+    route: [$, 5E]
+    label: { side: top, offset: 12px }
+  prof_prev->prof_pid:
+    type: rel/schema:hasPart
+    route: [$, 10W]
+    label: { side: bottom, offset: 12px }

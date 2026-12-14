@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radical Transparency — Visuals, Branding &amp; Design</title>
+  <link rel="icon" type="image/svg+xml" href="logo/favicon.svg" />
+  <style>
+    :root {
+      --bg: #f8f9ff;
+      --surface: #ffffff;
+      --ink: #0b1c30;
+      --muted: #45464d;
+      --border: #d3e4fe;
+      --accent: #0051d5;
+      --pill-bg: #eff4ff;
+      --pill-hover: #dbe1ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header img {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    .meta {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    h2 {
+      margin: 0 0 0.45rem 0;
+      font-size: 1.12rem;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+
+    code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.84rem;
+      background: var(--pill-bg);
+      padding: 0.12rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .tag {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.12rem 0.5rem;
+      border-radius: 4px;
+      background: var(--pill-bg);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.95rem;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 0.36rem 0.78rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--pill-bg);
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+
+    .pill:hover {
+      background: var(--pill-hover);
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <img src="logo/rt-logo.svg" alt="Radical Transparency Network" width="68" height="68" />
+      <div>
+        <h1>Visuals, Branding &amp; Design</h1>
+        <p class="meta">Canonical procedural Bruges bobbin-lace brand assets, slideware graphics, and hex-lace transit cartography for <code>radical-transparency.net</code>.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Logo &amp; Favicon Stack <span class="tag">logo/</span></h2>
+      <p>Multi-LOD monochrome SVG master marks, inverse dark-surface variants, fixed-tier SVG/PNG exports, and responsive light/dark favicon stack.</p>
+      <div class="pill-row">
+        <a class="pill" href="logo/preview.html">Workbench Preview</a>
+        <a class="pill" href="logo/rt-logo.svg">rt-logo.svg</a>
+        <a class="pill" href="logo/rt-logo-inverse.svg">rt-logo-inverse.svg</a>
+        <a class="pill" href="logo/favicon.svg">favicon.svg</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Slideware Visual Assets <span class="tag">slideware/</span></h2>
+      <p>16:9 seamless 60-degree <em>tullegrond</em> background meshes, perforated corner lace medallions, and stacked geometric wordmark cartouches in light and inverse polarity.</p>
+      <div class="pill-row">
+        <a class="pill" href="slideware/preview.html">Workbench Preview</a>
+        <a class="pill" href="slideware/svg/rt-mesh-bg-1920x1080.svg">rt-mesh-bg-1920x1080.svg</a>
+        <a class="pill" href="slideware/svg/rt-lace-medallion.svg">rt-lace-medallion.svg</a>
+        <a class="pill" href="slideware/svg/rt-wordmark-cartouche.svg">rt-wordmark-cartouche.svg</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>60° Hex-Lace Transit Cartography <span class="tag">cartography/</span></h2>
+      <p>Declarative link-graph specification diagrams (<code>RT-P01</code>–<code>RT-P09</code>, light and <code>-inverse</code>), master relation/symbology legend, and reusable JSON design tokens and station icons.</p>
+      <div class="pill-row">
+        <a class="pill" href="cartography/preview.html">Workbench Preview</a>
+        <a class="pill" href="cartography/svg/rt-cartography-legend.svg">rt-cartography-legend.svg</a>
+        <a class="pill" href="cartography/tokens.json">tokens.json</a>
+        <a class="pill" href="cartography/icons.json">icons.json</a>
+      </div>
+    </section>
+
+    <footer>
+      <span>Deterministic SVG &amp; PNG sources via <code>lace_core.py</code></span>
+      <span>
+        <a href="https://radical-transparency.net">radical-transparency.net</a> ·
+        <a href="https://github.com/radical-transparency-net/visuals-branding-design">GitHub Repository</a>
+      </span>
+    </footer>
+  </div>
+</body>
+
+</html>

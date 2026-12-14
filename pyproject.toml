@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rt-plot"
+version = "0.1.0"
+description = "Declarative 60-degree Hex-Lace Transit Cartography renderer and linter for Radical Transparency link graphs."
+readme = "cartography/DESIGN.md"
+requires-python = ">=3.10"
+dependencies = [
+  "PyYAML>=6.0",
+]
+
+[project.scripts]
+rt-plot = "rt_plot.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

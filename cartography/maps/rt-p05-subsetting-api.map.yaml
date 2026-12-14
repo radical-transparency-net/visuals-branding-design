@@ -1,0 +1,77 @@
+schema: rt-linkmap/v1
+id: rt-p05-subsetting-api
+title: "RT-P05: Subsetting API"
+
+nodes:
+  dataset_pid:
+    at: [0, 4]
+    type: pid
+    label: { text: "<dataset-pid-uri>", pos: W }
+  base_api:
+    at: [4, 4]
+    type: api+
+    label: { text: "<base-api-uri>", pos: NW }
+  fragment:
+    at: [2, 8]
+    type: subset
+    label: { text: "<fragment-api-uri>", pos: S }
+  api_catalog:
+    at: [6, 8]
+    type: catalog+
+    label: { text: "<api-catalog-uri>", pos: S }
+  svc_desc:
+    at: [9, 4]
+    type: metadata
+  svc_doc:
+    at: [9, 5]
+    type: metadata
+  svc_meta:
+    at: [10, 6]
+    type: metadata
+  svc_status:
+    at: [10, 7]
+    type: metadata
+
+edges:
+  fragment->base_api:
+    type: rel/collection
+    label: { side: left, offset: 13px }
+  base_api->dataset_pid:
+    type: rel/cite-as
+    label: { side: bottom, offset: 12px }
+  fragment->dataset_pid:
+    type: rel/cite-as
+    label: { side: left, offset: 13px }
+  fragment->api_catalog:
+    type: rel/api-catalog
+    label: { side: bottom, offset: 13px }
+  base_api->api_catalog:
+    type: rel/api-catalog
+    label: { offset: 13px }
+  api_catalog->base_api:
+    type: rel/item
+    label: { offset: 13px }
+  base_api->svc_desc:
+    type: rel/service-desc
+    lane:
+      at-start: 1/4
+    route: [2E, $]
+    label: { side: top, at: 0.43, offset: 15px }
+  base_api->svc_doc:
+    type: rel/service-doc
+    lane:
+      at-start: 2/4
+    route: [2E, 1SE, $]
+    label: { side: top, at: 0.4, offset: 11px }
+  base_api->svc_meta:
+    type: rel/service-meta
+    route: [2E, 2SE, $]
+    lane:
+      at-start: 3/4
+    label: { side: top, at: 0.4, offset: 11px }
+  base_api->svc_status:
+    type: rel/status
+    route: [2E, 3SE, $]
+    lane:
+      at-start: 4/4
+    label: { side: top, offset: 11px }

@@ -5,8 +5,8 @@ export type CanvasViewMode = "canvas" | "mermaid";
 
 export type Selection =
   | null
-  | { kind: "station"; id: string; extraIds?: string[] }
-  | { kind: "edge"; index: number }
+  | { kind: "station"; id: string; extraIds?: string[]; labelActive?: boolean }
+  | { kind: "edge"; index: number; labelActive?: boolean }
   | { kind: "anchor"; id: string }
-  | { kind: "zone"; id: string }
-  | { kind: "bundle"; id: string };
+  | { kind: "zone"; id: string; labelActive?: boolean }
+  | { kind: "bundle"; id: string; labelActive?: boolean };

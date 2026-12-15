@@ -133,3 +133,36 @@ export function computeAutoLatticeRoute(
 
   return bestRoute ?? [];
 }
+
+/**
+ * Convert odd-r pointy-top lattice `[col, row]` to axial `[q, r]`.
+ */
+export function oddRToAxial(col: number, row: number): [number, number] {
+  const rInt = Math.round(row);
+  const q = col - Math.floor(rInt / 2);
+  return [q, row];
+}
+
+/**
+ * Convert axial `[q, r]` back to odd-r pointy-top lattice `[col, row]`.
+ */
+export function axialToOddR(q: number, r: number): [number, number] {
+  const rInt = Math.round(r);
+  const col = q + Math.floor(rInt / 2);
+  return [col, r];
+}
+
+/**
+ * Rigidly translate an odd-r lattice `[col, row]` by the axial delta from `fromRef` to `toRef`,
+ * preserving 60°/90° lattice angles across mixed even/odd row parity.
+ */
+export function shiftOddRCell(
+  cell: [number, number],
+  fromRef: [number, number],
+  toRef: [number, number],
+): [number, number] {
+  const [fq, fr] = oddRToAxial(fromRef[0], fromRef[1]);
+  const [tq, tr] = oddRToAxial(toRef[0], toRef[1]);
+  const [cq, cr] = oddRToAxial(cell[0], cell[1]);
+  return axialToOddR(cq + (tq - fq), cr + (tr - fr));
+}

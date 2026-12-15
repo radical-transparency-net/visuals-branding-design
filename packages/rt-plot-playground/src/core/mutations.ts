@@ -1,11 +1,15 @@
 import {
   DEFAULT_TOKENS,
+  hexToPx,
   parseMapYaml,
+  pointInPoly,
   serializeMapYaml,
   type Anchor,
   type BadgePos,
   type BundleOverride,
+  type ComputedLayout,
   type CustomFamilyInput,
+  type InfoPill,
   type LabelStyle,
   type LayoutConfig,
   type LengthValue,
@@ -19,7 +23,7 @@ import {
   type VisualState,
   type Zone,
 } from "@radical-transparency/rt-plot";
-import { computeAutoLatticeRoute, formatCompactStep } from "./hexMath.js";
+import { computeAutoLatticeRoute, formatCompactStep, shiftOddRCell } from "./hexMath.js";
 
 export function commitSpec(
   spec: MapSpec,
@@ -152,6 +156,7 @@ export function addStation(
     state: "normal",
     badge: null,
     badgePos: "corner",
+    infoPill: null,
     label: opts.label ?? `<${id}>`,
     labelPos: "N",
     labelOffsetXY: null,
@@ -192,6 +197,7 @@ export function updateStation(
       | "state"
       | "badge"
       | "badgePos"
+      | "infoPill"
       | "label"
       | "labelPos"
       | "labelOffsetXY"
@@ -692,6 +698,162 @@ export function deleteZone(spec: MapSpec, id: string): MapSpec {
   };
 }
 
+export interface ZoneMoveSnapshot {
+  zoneId: string;
+  stationIds: string[];
+  anchorIds: string[];
+  waypoints: Array<{ edgeIndex: number; wpIndex: number }>;
+}
+
+export function collectZoneContents(
+  spec: MapSpec,
+  layout: ComputedLayout,
+  zoneId: string,
+): ZoneMoveSnapshot {
+  const zn = spec.zones.find((z) => z.id === zoneId);
+  const zl = layout.zones.find((z) => String(z.spec.id ?? "") === zoneId);
+  const poly = zl?.points ?? [];
+
+  const stationSet = new Set<string>(
+    Array.isArray(zn?.raw.nodes) ? (zn!.raw.nodes as string[]).map(String) : [],
+  );
+  if (poly.length >= 3) {
+    for (const sl of Object.values(layout.stations)) {
+      if (pointInPoly(sl.cx, sl.cy, poly)) {
+        stationSet.add(sl.station.id);
+      }
+    }
+  }
+
+  const anchorIds: string[] = [];
+  if (poly.length >= 3) {
+    for (const anc of Object.values(spec.anchors)) {
+      const isRel =
+        typeof anc.raw === "object" && anc.raw !== null && !Array.isArray(anc.raw) && "from" in anc.raw;
+      if (isRel) continue;
+      const [gx, gy] = hexToPx(anc.col, anc.row, layout.gridR);
+      if (pointInPoly(layout.originX + gx, layout.originY + gy, poly)) {
+        anchorIds.push(anc.id);
+      }
+    }
+  }
+
+  const waypoints: Array<{ edgeIndex: number; wpIndex: number }> = [];
+  if (poly.length >= 3) {
+    for (const th of spec.threads) {
+      const raw = th.rawRoute.length > 0 ? th.rawRoute : th.route.map(([c, r]) => [c, r]);
+      let wpIdx = 0;
+      for (const step of raw) {
+        if (step === "$") continue;
+        const pt = th.route[wpIdx];
+        const isAnchorRef = typeof step === "string" && step.startsWith("@");
+        const isAbsCoord = Array.isArray(step) && step.length === 2;
+        if (pt && !isAnchorRef && isAbsCoord) {
+          const [gx, gy] = hexToPx(pt[0], pt[1], layout.gridR);
+          if (pointInPoly(layout.originX + gx, layout.originY + gy, poly)) {
+            waypoints.push({ edgeIndex: th.index, wpIndex: wpIdx });
+          }
+        }
+        wpIdx++;
+      }
+    }
+  }
+
+  return {
+    zoneId,
+    stationIds: Array.from(stationSet),
+    anchorIds,
+    waypoints,
+  };
+}
+
+export function moveZoneWithContents(
+  baseSpec: MapSpec,
+  snapshot: ZoneMoveSnapshot,
+  fromRef: [number, number],
+  toRef: [number, number],
+): MapSpec {
+  if (fromRef[0] === toRef[0] && fromRef[1] === toRef[1]) return baseSpec;
+
+  const nextStations = { ...baseSpec.stations };
+  for (const sid of snapshot.stationIds) {
+    const st = nextStations[sid];
+    if (!st) continue;
+    const [nc, nr] = shiftOddRCell([st.col, st.row], fromRef, toRef);
+    nextStations[sid] = { ...st, col: nc, row: nr };
+  }
+
+  const nextAnchors = { ...baseSpec.anchors };
+  for (const aid of snapshot.anchorIds) {
+    const anc = nextAnchors[aid];
+    if (!anc) continue;
+    const [nc, nr] = shiftOddRCell([anc.col, anc.row], fromRef, toRef);
+    const nextRaw =
+      typeof anc.raw === "object" && anc.raw !== null && !Array.isArray(anc.raw) && "at" in anc.raw
+        ? { ...(anc.raw as Record<string, unknown>), at: [nc, nr] }
+        : [nc, nr];
+    nextAnchors[aid] = { ...anc, col: nc, row: nr, raw: nextRaw };
+  }
+
+  let nextThreads = baseSpec.threads;
+  if (snapshot.waypoints.length > 0) {
+    const wpByEdge = new Map<number, Set<number>>();
+    for (const wp of snapshot.waypoints) {
+      const s = wpByEdge.get(wp.edgeIndex) ?? new Set<number>();
+      s.add(wp.wpIndex);
+      wpByEdge.set(wp.edgeIndex, s);
+    }
+    nextThreads = baseSpec.threads.map((th) => {
+      const wpSet = wpByEdge.get(th.index);
+      if (!wpSet) return th;
+      const raw = th.rawRoute.length > 0 ? [...th.rawRoute] : th.route.map(([c, r]) => [c, r]);
+      let wpIdx = 0;
+      for (let i = 0; i < raw.length; i++) {
+        if (raw[i] === "$") continue;
+        if (wpSet.has(wpIdx) && th.route[wpIdx]) {
+          const [nc, nr] = shiftOddRCell([th.route[wpIdx]![0], th.route[wpIdx]![1]], fromRef, toRef);
+          raw[i] = [nc, nr];
+        }
+        wpIdx++;
+      }
+      return { ...th, rawRoute: raw };
+    });
+  }
+
+  const nextZones = baseSpec.zones.map((zn) => {
+    if (zn.id !== snapshot.zoneId) return zn;
+    const raw = { ...zn.raw };
+    const shape = String(raw.shape ?? "hex_hull");
+    if (shape === "hex" && Array.isArray(raw.center) && raw.center.length === 2) {
+      const [nc, nr] = shiftOddRCell([Number(raw.center[0]), Number(raw.center[1])], fromRef, toRef);
+      raw.center = [nc, nr];
+    } else if (shape === "rect" && Array.isArray(raw.cells) && raw.cells.length === 4) {
+      const c0 = Number(raw.cells[0]);
+      const r0 = Number(raw.cells[1]);
+      const c1 = Number(raw.cells[2]);
+      const r1 = Number(raw.cells[3]);
+      const [nc0, nr0] = shiftOddRCell([c0, r0], fromRef, toRef);
+      const [nc1, nr1] = shiftOddRCell([c1, r1], fromRef, toRef);
+      raw.cells = [nc0, nr0, nc1, nr1];
+    } else if (shape === "hex_hull" && Array.isArray(raw.cells)) {
+      raw.cells = (raw.cells as Array<[number, number]>).map((cell) =>
+        Array.isArray(cell) && cell.length === 2
+          ? shiftOddRCell([Number(cell[0]), Number(cell[1])], fromRef, toRef)
+          : cell,
+      );
+    }
+    return { id: zn.id, raw };
+  });
+
+  return {
+    ...baseSpec,
+    stations: nextStations,
+    anchors: nextAnchors,
+    threads: nextThreads,
+    zones: nextZones,
+  };
+}
+
 export function compactifyEdgeRoute(
   spec: MapSpec,
   edgeIndex: number,
@@ -723,4 +885,4 @@ export function compactifyEdgeRoute(
   return updateEdge(spec, edgeIndex, { rawRoute: nextRaw });
 }
 
-export type { BadgePos, LabelStyle, TextAnchor, VisualState };
+export type { BadgePos, InfoPill, LabelStyle, TextAnchor, VisualState };

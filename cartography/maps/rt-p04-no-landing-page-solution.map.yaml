@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p04-no-landing-page-solution
 title: "RT-P04: No Landing Page Solution"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   pid:
     at: [2, 0]

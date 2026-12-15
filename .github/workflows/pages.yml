@@ -1,0 +1,92 @@
+name: CI & GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Verify & Build Static Site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip pyyaml
+
+      - name: Validate cartography specs & run Python unit tests
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m rt_plot check --strict
+          python -m unittest discover -s tests -v
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            packages/rt-plot/package-lock.json
+            packages/rt-plot-playground/package-lock.json
+
+      - name: Build, typecheck, and test @radical-transparency/rt-plot
+        working-directory: packages/rt-plot
+        run: |
+          npm ci
+          npm run build
+          npm run typecheck
+          npm test
+
+      - name: Typecheck, test, and build @radical-transparency/rt-plot-playground
+        working-directory: packages/rt-plot-playground
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Stage static site artifact
+        if: github.event_name != 'pull_request'
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.html .nojekyll _site/
+          cp -r logo slideware diagrams cartography _site/
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

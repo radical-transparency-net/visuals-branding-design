@@ -39,7 +39,7 @@ from rt_plot import (
 )
 from rt_plot.model import _UniqueKeyLoader, load_map, parse_map_dict
 from rt_plot.render_legend import render_legend_svg
-from rt_plot.render_svg import render_map_svg
+from rt_plot.render_svg import has_rasterizer, render_map_svg
 from rt_plot.tokens import load_tokens
 from rt_plot.validate import validate_map
 
@@ -382,8 +382,11 @@ edges:
         rep = validate_map(spec, self.tokens)
         self.assertTrue(rep.strict_ok, msg=str(rep.issues))
         assert rep.layout is not None
-        bundle_texts = sorted(bl.label.text for bl in rep.layout.bundle_labels)
-        self.assertEqual(bundle_texts, ["rel=alternate \u00d72", "rel=linkset \u00d73"])
+        bundle_pairs = sorted((bl.label.text, bl.label.count_text) for bl in rep.layout.bundle_labels)
+        self.assertEqual(bundle_pairs, [("rel=alternate", "2"), ("rel=linkset", "3")])
+        # Fan-out edges sharing only the departing trunk keep their target ends centered (lane_end == 0)
+        ls_edges = [th for th in spec.threads if th.tgt.startswith("ls")]
+        self.assertTrue(all(abs(th.lane_end) < 1e-6 for th in ls_edges))
 
         # Solo edge keeps its own pill label, and no chevrons remain inside its pill OBB
         solo_tl = [tl for tl in rep.layout.threads if tl.thread.tgt == "solo"][0]
@@ -396,6 +399,7 @@ edges:
 
         svg_str = render_map_svg(spec, self.tokens, theme="light", layout=rep.layout)
         self.assertIn("bundle-label-pill", svg_str)
+        self.assertIn("pill-count-cap", svg_str)
         self.assertIn("node-hex-missing", svg_str)
         self.assertIn("station-label-pill", svg_str)
 
@@ -443,7 +447,7 @@ edges:
         rep = validate_map(spec, custom_tokens, icons=custom_icons)
         self.assertTrue(rep.strict_ok, msg=str(rep.issues))
         assert rep.layout is not None
-        self.assertEqual(rep.layout.stations["ag"].station.badge_pos, "top")
+        self.assertEqual(rep.layout.stations["ag"].station.badge_pos, "N")
         self.assertEqual(rep.layout.stations["ag"].label.text, "wrx-l...")
 
         svg_focused = render_map_svg(
@@ -498,9 +502,9 @@ edges:
         rep = validate_map(spec, self.tokens)
         self.assertTrue(rep.strict_ok, msg=str(rep.issues))
         assert rep.layout is not None
-        self.assertIsNotNone(rep.layout.stations["s_info"].info_pill_center)
-        self.assertEqual(rep.layout.stations["s_check"].info_pill_tone, "ok")
-        self.assertIsNone(rep.layout.stations["s_hide"].info_pill_center)
+        self.assertIsNotNone(rep.layout.stations["s_info"].indicator_center)
+        self.assertEqual(rep.layout.stations["s_check"].indicator_tone, "ok")
+        self.assertIsNone(rep.layout.stations["s_hide"].indicator_center)
         self.assertIsNone(rep.layout.stations["s_hide"].missing_badge_center)
 
         svg_str = render_map_svg(spec, self.tokens, theme="light", layout=rep.layout)
@@ -512,20 +516,22 @@ edges:
         self.assertIn('data-icon="clock"', svg_str)
         self.assertNotIn('class="missing-q-bg"', svg_str)
 
-        # Round-trip YAML preserves info_pill & rect label pos
+        # Round-trip YAML serializes canonical indicator & normalized NESW pos
         yaml_text = serialize_map_yaml(spec)
+        self.assertIn("indicator:", yaml_text)
+        self.assertNotIn("info_pill:", yaml_text)
         reparsed = parse_map_dict(yaml.load(yaml_text, Loader=_UniqueKeyLoader), self.tokens)
-        self.assertFalse(reparsed.stations["s_hide"].info_pill)
-        self.assertEqual(reparsed.stations["s_check"].info_pill.icon, "check")
-        self.assertEqual(reparsed.stations["s_check"].info_pill.tone, "ok")
-        self.assertEqual(reparsed.zones[0].raw.get("label_pos"), "TR")
+        self.assertFalse(reparsed.stations["s_hide"].indicator)
+        self.assertEqual(reparsed.stations["s_check"].indicator.icon, "check")
+        self.assertEqual(reparsed.stations["s_check"].indicator.tone, "ok")
+        self.assertEqual(reparsed.zones[0].raw.get("label_pos"), "NE")
 
         # Invalid tone fails validation
         bad_spec = parse_map_dict(
             {
                 "id": "bad-tone",
                 "title": "Bad Tone",
-                "nodes": {"a": {"at": [0, 0], "type": "resource", "info_pill": {"icon": "i", "tone": "bogus"}}},
+                "nodes": {"a": {"at": [0, 0], "type": "resource", "indicator": {"icon": "i", "tone": "bogus"}}},
                 "edges": {},
             },
             self.tokens,
@@ -533,6 +539,66 @@ edges:
         bad_rep = validate_map(bad_spec, self.tokens)
         self.assertFalse(bad_rep.ok)
         self.assertIn("semantic", {i.code for i in bad_rep.issues})
+
+    def test_bridge_routes_theme_css_classes_ids_and_multi_svg_isolation(self) -> None:
+        spec = parse_map_dict(
+            {
+                "id": "bridge-theme-py",
+                "class": ["hero-map", "wide"],
+                "title": "Bridge & Theme PY",
+                "layout": {"label": {"style": "pill", "rotate": True, "bundle": "auto"}},
+                "theme": {
+                    "css": ".featured-node .node-hex { stroke-width: 4px; }",
+                    "families": {
+                        "prov_flow": {
+                            "label": "PROV Flow",
+                            "types": ["prov:wasInformedBy"],
+                            "light": "#a62c4b",
+                            "dark": "#f07896",
+                        }
+                    },
+                },
+                "zones": {
+                    "z1": {
+                        "shape": "hex_hull",
+                        "nodes": ["a", "b"],
+                        "class": "stage-zone",
+                        "id": "zone-stage-1",
+                    }
+                },
+                "nodes": {
+                    "a": {"at": [0, 0], "type": "resource+", "class": ["featured-node"], "label": {"pos": "W"}},
+                    "b": {"at": [6, 4], "type": "profile", "label": {"style": "halo", "pos": "E"}},
+                },
+                "edges": {
+                    "a->b": {"type": "prov:wasInformedBy", "route": ["3E", "..", "1E"], "class": "primary-link"},
+                },
+            },
+            self.tokens,
+        )
+        self.assertEqual(spec.layout.label_style, "pill")
+        self.assertTrue(spec.layout.label_rotate)
+        self.assertEqual(spec.layout.bundle_labels, "auto")
+        self.assertEqual(spec.stations["b"].label_style, "normal")
+        self.assertEqual(spec.css_classes, ("hero-map", "wide"))
+
+        rep = validate_map(spec, self.tokens)
+        self.assertTrue(rep.strict_ok, msg=str(rep.issues))
+        assert rep.layout is not None
+        self.assertEqual(len(rep.layout.threads[0].raw_grid_pts), 4)
+
+        svg_a = render_map_svg(spec, self.tokens, theme="light", svg_id="diag-one", layout=rep.layout)
+        svg_b = render_map_svg(spec, self.tokens, theme="dark", svg_id="diag-two", layout=rep.layout)
+        self.assertIn('id="diag-one"', svg_a)
+        self.assertIn("#diag-one .featured-node .node-hex", svg_a)
+        self.assertIn("#diag-one .family-prov_flow", svg_a)
+        self.assertIn('id="layer-tullegrond-diag-one"', svg_a)
+        self.assertIn('id="zone-stage-1"', svg_a)
+        self.assertIn("featured-node", svg_a)
+        self.assertIn('id="diag-two"', svg_b)
+        self.assertIn('id="layer-tullegrond-diag-two"', svg_b)
+        self.assertNotIn('id="layer-tullegrond-diag-one"', svg_b)
+        self.assertIsInstance(has_rasterizer(), bool)
 
 
 class CanonicalMapsIntegrationTests(unittest.TestCase):

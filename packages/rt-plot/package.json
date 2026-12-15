@@ -2,6 +2,13 @@
   "name": "@radical-transparency/rt-plot",
   "version": "0.1.0",
   "description": "Isomorphic 60-degree Hex-Lace Transit Cartography (rt-linkmap/v1) parser, linter, layout engine, SVG renderer, and Mermaid plugin.",
+  "license": "MIT",
+  "homepage": "https://radical-transparency-net.github.io/visuals-branding-design/cartography/preview.html",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/radical-transparency-net/visuals-branding-design.git",
+    "directory": "packages/rt-plot"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

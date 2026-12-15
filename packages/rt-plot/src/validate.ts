@@ -13,9 +13,11 @@ import type { LabelLayout, MapSpec, Tokens, ValidationIssue, ValidationReport } 
 
 export const VALID_NODE_STYLES = new Set(["normal", "hub", "deprecated", "missing"]);
 export const VALID_STATES = new Set(["normal", "dimmed", "highlighted"]);
-export const VALID_BADGE_POS = new Set(["corner", "top"]);
-export const VALID_LABEL_STYLES = new Set(["halo", "pill"]);
-export const VALID_INFO_PILL_TONES = new Set(["muted", "ink", "ok", "warn", "danger"]);
+export const VALID_COMPASS_POS = new Set(["N", "NE", "E", "SE", "S", "SW", "W", "NW"]);
+export const VALID_BADGE_POS = VALID_COMPASS_POS;
+export const VALID_LABEL_STYLES = new Set(["normal", "pill"]);
+export const VALID_INDICATOR_TONES = new Set(["muted", "ink", "ok", "warn", "danger"]);
+export const VALID_INFO_PILL_TONES = VALID_INDICATOR_TONES;
 
 export function validateMap(
   spec: MapSpec,
@@ -76,23 +78,30 @@ export function validateMap(
         message: `Station ${JSON.stringify(nid)} has invalid label.pos ${JSON.stringify(st.labelPos)}.`,
       });
     }
-    if (st.infoPill !== null && st.infoPill !== false) {
-      if (!st.infoPill.icon) {
+    if (st.indicator !== null && st.indicator !== false) {
+      if (!st.indicator.icon) {
         issues.push({
           severity: "error",
           code: "semantic",
-          message: `Station ${JSON.stringify(nid)} info_pill requires a non-empty icon.`,
+          message: `Station ${JSON.stringify(nid)} indicator requires a non-empty icon.`,
+        });
+      }
+      if (!VALID_COMPASS_POS.has(st.indicator.pos)) {
+        issues.push({
+          severity: "error",
+          code: "semantic",
+          message: `Station ${JSON.stringify(nid)} has invalid indicator.pos ${JSON.stringify(st.indicator.pos)}.`,
         });
       }
       if (
-        st.infoPill.tone !== null &&
-        !VALID_INFO_PILL_TONES.has(st.infoPill.tone) &&
-        !(st.infoPill.tone in effTokens.families)
+        st.indicator.tone !== null &&
+        !VALID_INDICATOR_TONES.has(st.indicator.tone) &&
+        !(st.indicator.tone in effTokens.families)
       ) {
         issues.push({
           severity: "error",
           code: "semantic",
-          message: `Station ${JSON.stringify(nid)} has invalid info_pill.tone ${JSON.stringify(st.infoPill.tone)}.`,
+          message: `Station ${JSON.stringify(nid)} has invalid indicator.tone ${JSON.stringify(st.indicator.tone)}.`,
         });
       }
     }
@@ -255,6 +264,11 @@ export function validateMap(
   for (const bl of layout.bundleLabels) {
     const owned = bl.label.style === "pill" ? new Set(bl.threadIndices) : new Set<number>();
     labelEntries.push(["bundle", bl.id, bl.label, owned]);
+  }
+  for (const zl of layout.zones) {
+    if (zl.label !== null && zl.label.style === "split_pill") {
+      labelEntries.push(["zone", String(zl.spec.id ?? ""), zl.label, new Set<number>()]);
+    }
   }
 
   for (const [kind, ownerId, lbl] of labelEntries) {

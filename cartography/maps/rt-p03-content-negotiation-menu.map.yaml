@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p03-content-negotiation-menu
 title: "RT-P03: Content Negotiation Menu"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   concept:
     at: [0, 4]

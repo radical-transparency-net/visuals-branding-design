@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p06-hostwide-discovery
 title: "RT-P06: Host-wide Discovery"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   any_res:
     at: [0, 0]

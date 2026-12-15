@@ -10,6 +10,8 @@ layout:
     right: 1dx
     bottom: 42px
     left: 1dx
+  label:
+    style: normal
 
 zones:
   origin_host:

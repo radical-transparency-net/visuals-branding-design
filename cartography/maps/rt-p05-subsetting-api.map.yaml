@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p05-subsetting-api
 title: "RT-P05: Subsetting API"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   dataset_pid:
     at: [0, 4]

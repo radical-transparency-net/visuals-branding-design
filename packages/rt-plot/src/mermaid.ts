@@ -1,9 +1,9 @@
 import { parseMapYaml } from "./model.js";
-import { renderMapSvg } from "./renderSvg.js";
+import { renderMapSvg, sanitizeSvgId } from "./renderSvg.js";
 import type { MapSpec, RenderOptions, ThemeMode } from "./types.js";
 
 export interface MermaidDiagramPluginOptions {
-  renderOptions?: Omit<RenderOptions, "theme">;
+  renderOptions?: Omit<RenderOptions, "theme" | "svgId">;
 }
 
 export interface ParsedMermaidDiagram {
@@ -29,44 +29,68 @@ export function extractRtLinkmapSource(text: string): { yamlText: string; theme:
 }
 
 export function createRtLinkmapMermaidPlugin(options: MermaidDiagramPluginOptions = {}) {
-  let latest: ParsedMermaidDiagram | null = null;
+  const bySource = new Map<string, ParsedMermaidDiagram>();
+  let lastSourceKey: string | null = null;
+
+  function parseSource(text: string): ParsedMermaidDiagram {
+    const { yamlText, theme } = extractRtLinkmapSource(text);
+    const spec = parseMapYaml(yamlText, options.renderOptions?.tokens);
+    const parsed = { spec, theme };
+    bySource.set(text, parsed);
+    lastSourceKey = text;
+    return parsed;
+  }
 
   const db = {
     clear() {
-      latest = null;
+      bySource.clear();
+      lastSourceKey = null;
     },
-    setDiagram(data: ParsedMermaidDiagram) {
-      latest = data;
+    setDiagram(data: ParsedMermaidDiagram, sourceKey = "__default__") {
+      bySource.set(sourceKey, data);
+      lastSourceKey = sourceKey;
     },
-    getDiagram(): ParsedMermaidDiagram | null {
-      return latest;
+    getDiagram(sourceKey?: string): ParsedMermaidDiagram | null {
+      if (sourceKey !== undefined && bySource.has(sourceKey)) {
+        return bySource.get(sourceKey)!;
+      }
+      if (lastSourceKey !== null && bySource.has(lastSourceKey)) {
+        return bySource.get(lastSourceKey)!;
+      }
+      return null;
     },
   };
 
   const parser = {
     parse(text: string) {
-      const { yamlText, theme } = extractRtLinkmapSource(text);
-      const spec = parseMapYaml(yamlText, options.renderOptions?.tokens);
-      db.setDiagram({ spec, theme });
+      parseSource(text);
     },
   };
 
   const renderer = {
-    draw(_text: string, id: string, _version: string, diagObj?: { db?: unknown }) {
+    draw(text: string, id: string, _version: string, diagObj?: { db?: unknown }) {
       const targetDb = (diagObj?.db as typeof db | undefined) ?? db;
-      const parsed = typeof targetDb.getDiagram === "function" ? targetDb.getDiagram() : db.getDiagram();
+      let parsed: ParsedMermaidDiagram | null = null;
+      if (text && text.trim().length > 0) {
+        parsed = bySource.get(text) ?? parseSource(text);
+      } else if (typeof targetDb.getDiagram === "function") {
+        parsed = targetDb.getDiagram(text);
+      }
       if (!parsed) return;
+
+      const svgId = sanitizeSvgId(`${id}-svg`);
       const svg = renderMapSvg(parsed.spec, {
         ...options.renderOptions,
         theme: parsed.theme,
+        svgId,
       });
+
       if (typeof document !== "undefined") {
         const container = document.getElementById(id) ?? document.querySelector(`[id="${id}"]`);
         if (container) {
           container.innerHTML = svg;
           const svgEl = container.querySelector("svg");
           if (svgEl) {
-            svgEl.setAttribute("id", id);
             svgEl.style.maxWidth = "100%";
             svgEl.style.height = "auto";
           }

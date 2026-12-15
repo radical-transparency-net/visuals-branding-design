@@ -12,7 +12,7 @@ from typing import Sequence
 from rt_plot.icons import export_icons_json
 from rt_plot.model import load_map
 from rt_plot.render_legend import render_legend_svg
-from rt_plot.render_svg import rasterize_png, render_map_svg
+from rt_plot.render_svg import has_rasterizer, rasterize_png, render_map_svg
 from rt_plot.tokens import Tokens, load_tokens
 from rt_plot.validate import validate_map
 
@@ -66,8 +66,8 @@ def _cmd_render(args: argparse.Namespace) -> int:
 
     svg_dir.mkdir(parents=True, exist_ok=True)
     if not args.svg_only:
-        if not shutil.which("rsvg-convert"):
-            raise RuntimeError("rsvg-convert is required for PNG rasterization (or pass --svg-only).")
+        if not has_rasterizer():
+            raise RuntimeError("rsvg-convert (or Edge/Chrome) is required for PNG rasterization (or pass --svg-only).")
         png_dir.mkdir(parents=True, exist_ok=True)
 
     export_icons_json(cart_dir / "icons.json")

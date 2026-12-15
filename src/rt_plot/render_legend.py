@@ -180,22 +180,25 @@ def render_legend_svg(tokens: Tokens, theme: str = "light") -> str:
         f'<text class="legend-sub" x="{fmt(mx_pos + 30)}" y="{fmt(my_pos + 9)}" dominant-baseline="central">Dashed muted rim + ? corner badge</text>'
     )
 
-    css = render_theme_css(tokens, theme)
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">
+    root_id = f"rt-plot-legend-{theme}"
+    css = render_theme_css(tokens, theme, scope_id=root_id)
+    vignette_id = f"mesh-vignette-{root_id}"
+    mask_id = f"mesh-fade-mask-{root_id}"
+    return f'''<svg id="{root_id}" class="rt-plot rt-plot-legend" data-theme="{theme}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">
   <style>
   {css}
   </style>
   <defs>
-    <radialGradient id="mesh-vignette" cx="50%" cy="50%" r="65%">
+    <radialGradient id="{vignette_id}" cx="50%" cy="50%" r="65%">
       <stop offset="55%" stop-color="#ffffff"/>
       <stop offset="100%" stop-color="#282828"/>
     </radialGradient>
-    <mask id="mesh-fade-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}">
-      <rect x="0" y="0" width="{width}" height="{height}" fill="url(#mesh-vignette)"/>
+    <mask id="{mask_id}" maskUnits="userSpaceOnUse" x="0" y="0" width="{width}" height="{height}">
+      <rect x="0" y="0" width="{width}" height="{height}" fill="url(#{vignette_id})"/>
     </mask>
   </defs>
   <rect class="canvas-bg" x="0" y="0" width="{width}" height="{height}" rx="10"/>
-  <g mask="url(#mesh-fade-mask)">
+  <g mask="url(#{mask_id})">
     <path class="mesh-line" stroke-width="0.7" d="{mesh_d}"/>
     <g>{mesh_pins}</g>
   </g>

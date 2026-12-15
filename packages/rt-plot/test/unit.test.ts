@@ -73,12 +73,15 @@ edges:
     assert.equal(report.strictOk, true, JSON.stringify(report.issues));
     assert.ok(report.layout);
     assert.equal(report.layout.bundleLabels.length, 1);
-    assert.equal(report.layout.bundleLabels[0]!.label.text, "rel=linkset \u00d73");
+    assert.equal(report.layout.bundleLabels[0]!.label.text, "rel=linkset");
+    assert.equal(report.layout.bundleLabels[0]!.label.countText, "3");
 
     const svg = renderMapSvg(spec, { theme: "light", layout: report.layout });
     assert.match(svg, /bundle-label-pill/);
+    assert.match(svg, /pill-count-cap/);
     assert.match(svg, /node-hex-missing/);
     assert.match(svg, /station-label-pill/);
+    assert.match(svg, /id="rt-plot-ts-pill-bundle-light"/);
   });
 
   it("supports custom tokens/icons, focus dimming, data-* attributes, and YAML round-trip", () => {
@@ -161,7 +164,7 @@ edges:
   it("renders valid legend SVG in light and dark modes", () => {
     for (const theme of ["light", "dark"] as const) {
       const svg = renderLegendSvg(DEFAULT_TOKENS, theme, DEFAULT_ICONS);
-      assert.match(svg, /^<svg xmlns=/);
+      assert.match(svg, /^<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
       assert.match(svg, /Missing \/ Expected \(type\?\)/);
     }
   });
@@ -192,21 +195,25 @@ edges:
     assert.equal(parsed.theme, "dark");
   });
 
-  it("supports station info_pill (shorthand, object, false suppression) and zone edgeMap", () => {
+  it("supports station indicator + legacy info_pill, 8-way NESW, and zone edgeMap", () => {
     const yamlText = `
 schema: rt-linkmap/v1
-id: info-pill-ts
-title: Info Pill TS
+id: indicator-ts
+title: Indicator TS
 zones:
   zpoly:
     shape: hex_hull
     nodes: [s_info, s_check]
     label: { badge: "Z1", text: "Zone", style: split_pill, edge: E, side: outside }
+  zrect:
+    shape: rect
+    cells: [0, 0, 8, 4]
+    label: { text: "Rect", pos: N, side: inside }
 nodes:
-  s_info: { at: [1, 1], type: resource, info_pill: i }
-  s_check: { at: [4, 1], type: profile, info_pill: { icon: check, tone: ok } }
-  s_hide: { at: [7, 1], type: pid?, info_pill: false }
-  s_x: { at: [1, 3], type: api, info_pill: { icon: x, tone: danger } }
+  s_info: { at: [1, 1], type: resource, indicator: i }
+  s_check: { at: [4, 1], type: profile, indicator: { icon: check, tone: ok, pos: SW }, badge: { text: "OK", pos: SE } }
+  s_hide: { at: [7, 1], type: pid?, indicator: false }
+  s_x: { at: [1, 3], type: api, info_pill: { icon: x, tone: danger, pos: NW } }
 edges: {}
 `;
     const spec = parseMapYaml(yamlText);
@@ -217,9 +224,12 @@ edges: {}
     assert.ok(report.layout.zones[0]!.edgeMap);
     assert.ok("E" in report.layout.zones[0]!.edgeMap!);
 
-    assert.ok(report.layout.stations.s_info!.infoPillCenter);
-    assert.equal(report.layout.stations.s_check!.infoPillTone, "ok");
-    assert.equal(report.layout.stations.s_hide!.infoPillCenter, null);
+    assert.ok(report.layout.stations.s_info!.indicatorCenter);
+    assert.equal(report.layout.stations.s_check!.indicatorTone, "ok");
+    assert.equal(spec.stations.s_check!.indicator && spec.stations.s_check!.indicator.pos, "SW");
+    assert.equal(spec.stations.s_check!.badgePos, "SE");
+    assert.equal(spec.stations.s_x!.indicator && spec.stations.s_x!.indicator.pos, "NW");
+    assert.equal(report.layout.stations.s_hide!.indicatorCenter, null);
     assert.equal(report.layout.stations.s_hide!.missingBadgeCenter, null);
 
     const svg = renderMapSvg(spec, { theme: "dark", layout: report.layout });
@@ -228,17 +238,119 @@ edges: {}
     assert.match(svg, /data-icon="x"/);
     assert.doesNotMatch(svg, /class="missing-q-bg"/);
 
-    const roundTrip = parseMapYaml(serializeMapYaml(spec));
-    assert.equal(roundTrip.stations.s_hide!.infoPill, false);
-    assert.deepEqual(roundTrip.stations.s_check!.infoPill, { icon: "check", tone: "ok" });
+    const serialized = serializeMapYaml(spec);
+    assert.match(serialized, /indicator:/);
+    assert.doesNotMatch(serialized, /info_pill:/);
+    const roundTrip = parseMapYaml(serialized);
+    assert.equal(roundTrip.stations.s_hide!.indicator, false);
+    assert.deepEqual(roundTrip.stations.s_check!.indicator, { icon: "check", tone: "ok", pos: "SW" });
 
     const bad = parseMapObject({
       id: "bad-tone",
       title: "Bad Tone",
-      nodes: { a: { at: [0, 0], type: "resource", info_pill: { icon: "i", tone: "invalid_tone" } } },
+      nodes: { a: { at: [0, 0], type: "resource", indicator: { icon: "i", tone: "invalid_tone" } } },
       edges: {},
     });
     const badRep = validateMap(bad);
     assert.equal(badRep.ok, false);
+  });
+
+  it("supports .. bridge routes, nested layout.label, theme.css, class/id, and multi-SVG isolation", async () => {
+    const yaml = `
+schema: rt-linkmap/v1
+id: custom-css-map
+class: [map-hero, highlighted]
+title: Custom CSS & Bridge
+layout:
+  label: { style: pill, rotate: true, bundle: auto }
+theme:
+  css: |
+    .featured-node .node-hex { stroke-width: 4px; }
+  families:
+    prov_flow:
+      label: "PROV Flow"
+      types: ["prov:wasInformedBy"]
+      light: "#a62c4b"
+      dark: "#f07896"
+zones:
+  z1:
+    shape: hex_hull
+    nodes: [a, b]
+    class: "stage-zone"
+    id: "zone-stage-1"
+nodes:
+  a: { at: [0, 0], type: resource+, class: [featured-node], label: { pos: W } }
+  b: { at: [6, 4], type: profile, label: { style: normal, pos: E } }
+edges:
+  a->b: { type: "prov:wasInformedBy", route: [3E, "..", 1E], class: primary-link }
+`;
+    const spec = parseMapYaml(yaml);
+    assert.equal(spec.layout.labelStyle, "pill");
+    assert.equal(spec.layout.labelRotate, true);
+    assert.equal(spec.layout.bundleLabels, "auto");
+    assert.deepEqual(spec.cssClasses, ["map-hero", "highlighted"]);
+
+    const rep = validateMap(spec);
+    assert.equal(rep.strictOk, true, JSON.stringify(rep.issues));
+    assert.ok(rep.layout);
+    // .. bridge connects forward step (1,0) from a and backward step 1W from b (3,2)
+    assert.equal(rep.layout.threads[0]!.rawGridPts.length, 4);
+
+    // Multi-SVG isolation: same spec rendered with two distinct svgId options
+    const svgA = renderMapSvg(spec, { theme: "light", svgId: "diag-one", layout: rep.layout });
+    const svgB = renderMapSvg(spec, { theme: "dark", svgId: "diag-two", layout: rep.layout });
+    assert.match(svgA, /<svg[^>]*id="diag-one"/);
+    assert.match(svgA, /#diag-one \.featured-node \.node-hex/);
+    assert.match(svgA, /#diag-one \.family-prov_flow/);
+    assert.match(svgA, /id="layer-tullegrond-diag-one"/);
+    assert.match(svgA, /id="zone-stage-1"/);
+    assert.match(svgA, /class="station-node[^"]*featured-node"/);
+    assert.match(svgB, /<svg[^>]*id="diag-two"/);
+    assert.match(svgB, /id="layer-tullegrond-diag-two"/);
+    assert.doesNotMatch(svgB, /id="layer-tullegrond-diag-one"/);
+
+    // Concurrent Mermaid plugin draw() calls keep distinct diagrams isolated
+    const plugin = createRtLinkmapMermaidPlugin();
+    const loaded = await plugin.loader();
+    const calls: Array<{ id: string; text: string }> = [
+      {
+        id: "mmd-1",
+        text: "rt-linkmap\nschema: rt-linkmap/v1\nid: m1\ntitle: One\nnodes:\n  a: { at: [0, 0], type: resource }\n  b: { at: [3, 0], type: profile }\nedges:\n  a->b: rel/profile\n",
+      },
+      {
+        id: "mmd-2",
+        text: "rt-linkmap dark\nschema: rt-linkmap/v1\nid: m2\ntitle: Two\nnodes:\n  x: { at: [0, 0], type: linkset }\n  y: { at: [3, 0], type: api }\nedges:\n  x->y: rel/describedby\n",
+      },
+    ];
+    for (const c of calls) {
+      loaded.diagram.parser.parse(c.text);
+    }
+    const renderedHtml: Record<string, string> = {};
+    const makeContainer = (id: string) => ({
+      set innerHTML(val: string) {
+        renderedHtml[id] = val;
+      },
+      querySelector: () => null,
+    });
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    (globalThis as Record<string, unknown>).document = {
+      getElementById: (id: string) => makeContainer(id),
+      querySelector: (sel: string) => {
+        const m = /id="([^"]+)"/.exec(sel);
+        return m ? makeContainer(m[1]!) : null;
+      },
+    };
+    try {
+      await loaded.diagram.renderer.draw(calls[0]!.text, calls[0]!.id, "11.0");
+      await loaded.diagram.renderer.draw(calls[1]!.text, calls[1]!.id, "11.0");
+    } finally {
+      (globalThis as Record<string, unknown>).document = prevDoc;
+    }
+    assert.match(renderedHtml["mmd-1"] ?? "", /mmd-1-svg/);
+    assert.match(renderedHtml["mmd-1"] ?? "", /data-station-id="a"/);
+    assert.doesNotMatch(renderedHtml["mmd-1"] ?? "", /data-station-id="x"/);
+    assert.match(renderedHtml["mmd-2"] ?? "", /mmd-2-svg/);
+    assert.match(renderedHtml["mmd-2"] ?? "", /data-station-id="x"/);
+    assert.doesNotMatch(renderedHtml["mmd-2"] ?? "", /data-station-id="a"/);
   });
 });

@@ -6,7 +6,7 @@ from typing import Any
 
 import yaml
 
-from rt_plot.model import InfoPill, MapSpec, Station, Thread, Zone
+from rt_plot.model import Indicator, MapSpec, Station, Thread, Zone
 
 _ANCHOR_TO_ALIGN = {"start": "left", "middle": "center", "end": "right"}
 
@@ -28,11 +28,25 @@ def _serialize_layout(spec: MapSpec) -> dict[str, Any] | None:
             out["margin"] = m[0]
     else:
         out["margin"] = {"top": m[0], "right": m[1], "bottom": m[2], "left": m[3]}
-    if lay.label_style != "halo":
-        out["label_style"] = lay.label_style
+
+    lbl_out: dict[str, Any] = {}
+    if lay.label_style != "pill":
+        lbl_out["style"] = lay.label_style
+    if lay.label_rotate is not True:
+        lbl_out["rotate"] = lay.label_rotate
     if lay.bundle_labels != "false":
-        out["bundle_labels"] = lay.bundle_labels
+        lbl_out["bundle"] = lay.bundle_labels
+    if lbl_out:
+        out["label"] = lbl_out
     return out or None
+
+
+def _serialize_classes(classes: tuple[str, ...]) -> str | list[str] | None:
+    if not classes:
+        return None
+    if len(classes) == 1:
+        return classes[0]
+    return list(classes)
 
 
 def _serialize_station(st: Station) -> dict[str, Any]:
@@ -48,20 +62,30 @@ def _serialize_station(st: Station) -> dict[str, Any]:
         "at": [_num_or_int(st.col), _num_or_int(st.row)],
         "type": type_str,
     }
+    if st.html_id:
+        out["id"] = st.html_id
+    cls_val = _serialize_classes(st.css_classes)
+    if cls_val is not None:
+        out["class"] = cls_val
     if st.state != "normal":
         out["state"] = st.state
     if st.badge is not None:
-        if st.badge_pos == "corner":
+        if st.badge_pos == "NE" and not st.badge_pos_explicit:
             out["badge"] = st.badge
         else:
             out["badge"] = {"text": st.badge, "pos": st.badge_pos}
-    if st.info_pill is False:
-        out["info_pill"] = False
-    elif isinstance(st.info_pill, InfoPill):
-        if st.info_pill.tone is None:
-            out["info_pill"] = st.info_pill.icon
+    if st.indicator is False:
+        out["indicator"] = False
+    elif isinstance(st.indicator, Indicator):
+        if st.indicator.tone is None and st.indicator.pos == "NE":
+            out["indicator"] = st.indicator.icon
         else:
-            out["info_pill"] = {"icon": st.info_pill.icon, "tone": st.info_pill.tone}
+            ind_d: dict[str, Any] = {"icon": st.indicator.icon}
+            if st.indicator.tone is not None:
+                ind_d["tone"] = st.indicator.tone
+            if st.indicator.pos != "NE":
+                ind_d["pos"] = st.indicator.pos
+            out["indicator"] = ind_d
 
     if st.label:
         is_simple = (
@@ -69,7 +93,7 @@ def _serialize_station(st: Station) -> dict[str, Any]:
             and st.label_offset_xy is None
             and st.label_nudge == ("0px", "0px")
             and st.label_anchor is None
-            and st.label_style == "halo"
+            and st.label_style == "normal"
             and st.label_max_chars is None
         )
         if is_simple:
@@ -84,7 +108,7 @@ def _serialize_station(st: Station) -> dict[str, Any]:
                 lbl["pos"] = st.label_pos
             if st.label_anchor and st.label_anchor in _ANCHOR_TO_ALIGN:
                 lbl["align"] = _ANCHOR_TO_ALIGN[st.label_anchor]
-            if st.label_style != "halo":
+            if st.label_style != "normal":
                 lbl["style"] = st.label_style
             if st.label_max_chars is not None:
                 lbl["max_chars"] = st.label_max_chars
@@ -95,24 +119,15 @@ def _serialize_station(st: Station) -> dict[str, Any]:
 def _serialize_zone(zn: Zone) -> dict[str, Any]:
     raw = zn.raw
     out: dict[str, Any] = {}
-    if "shape" in raw:
-        out["shape"] = raw["shape"]
-    if "nodes" in raw:
-        out["nodes"] = list(raw["nodes"])
-    if "cells" in raw:
-        out["cells"] = list(raw["cells"])
-    if "center" in raw:
-        out["center"] = list(raw["center"])
-    if "radius" in raw:
-        out["radius"] = raw["radius"]
-    if "pad" in raw:
-        out["pad"] = raw["pad"]
-    if "expand" in raw:
-        out["expand"] = dict(raw["expand"])
-    if "shade" in raw:
-        out["shade"] = raw["shade"]
-    if "family" in raw:
-        out["family"] = raw["family"]
+    if zn.html_id:
+        out["id"] = zn.html_id
+    cls_val = _serialize_classes(zn.css_classes)
+    if cls_val is not None:
+        out["class"] = cls_val
+    for key in ("shape", "nodes", "cells", "center", "radius", "pad", "expand", "shade", "family"):
+        if key in raw:
+            val = raw[key]
+            out[key] = list(val) if isinstance(val, (list, tuple)) else (dict(val) if isinstance(val, dict) else val)
     if "state" in raw and raw["state"] != "normal":
         out["state"] = raw["state"]
 
@@ -133,14 +148,21 @@ def _serialize_zone(zn: Zone) -> dict[str, Any]:
             lbl["at"] = raw["label_t"]
         if "label_offset" in raw:
             lbl["offset"] = raw["label_offset"]
+        if "label_rotate" in raw and raw["label_rotate"] is not True:
+            lbl["rotate"] = raw["label_rotate"]
         if "label_anchor" in raw and raw["label_anchor"] in _ANCHOR_TO_ALIGN:
             lbl["align"] = _ANCHOR_TO_ALIGN[raw["label_anchor"]]
         out["label"] = lbl
     return out
 
 
-def _serialize_thread(th: Thread, layout_label_style: str) -> dict[str, Any]:
+def _serialize_thread(th: Thread, layout_label_style: str, layout_label_rotate: bool) -> dict[str, Any]:
     out: dict[str, Any] = {"type": th.raw_type}
+    if th.html_id:
+        out["id"] = th.html_id
+    cls_val = _serialize_classes(th.css_classes)
+    if cls_val is not None:
+        out["class"] = cls_val
     if th.params is not None:
         out["params"] = th.params
     if th.state != "normal":
@@ -161,8 +183,7 @@ def _serialize_thread(th: Thread, layout_label_style: str) -> dict[str, Any]:
     if th.label == "":
         out["label"] = False
     else:
-        lbl: dict[str, Any] = {}
-        lbl["text"] = th.label
+        lbl: dict[str, Any] = {"text": th.label}
         if th.label_seg is not None and "$" not in th.raw_route:
             lbl["seg"] = th.label_seg
         if abs(th.label_at - 0.5) > 1e-6:
@@ -172,8 +193,7 @@ def _serialize_thread(th: Thread, layout_label_style: str) -> dict[str, Any]:
         default_off = "0px" if th.label_style == "pill" else "12.5px"
         if th.label_offset != default_off:
             lbl["offset"] = th.label_offset
-        default_rot = th.label_style != "pill"
-        if th.label_rotate != default_rot:
+        if th.label_rotate != layout_label_rotate:
             lbl["rotate"] = th.label_rotate
         if th.label_anchor and th.label_anchor in _ANCHOR_TO_ALIGN:
             lbl["align"] = _ANCHOR_TO_ALIGN[th.label_anchor]
@@ -193,6 +213,20 @@ def _serialize_thread(th: Thread, layout_label_style: str) -> dict[str, Any]:
     return out
 
 
+def _serialize_family(fam_dict: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if "label" in fam_dict:
+        out["label"] = fam_dict["label"]
+    types_val = fam_dict.get("types", fam_dict.get("relations"))
+    if types_val is not None:
+        out["types"] = list(types_val)
+    if "light" in fam_dict:
+        out["light"] = fam_dict["light"]
+    if "dark" in fam_dict:
+        out["dark"] = fam_dict["dark"]
+    return out
+
+
 def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
     """Convert a `MapSpec` back into a `rt-linkmap/v1` plain dictionary."""
     doc: dict[str, Any] = {
@@ -200,11 +234,19 @@ def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
         "id": spec.id,
         "title": spec.title,
     }
+    cls_val = _serialize_classes(spec.css_classes)
+    if cls_val is not None:
+        doc["class"] = cls_val
     lay = _serialize_layout(spec)
     if lay is not None:
         doc["layout"] = lay
-    if spec.custom_families:
-        doc["families"] = {k: dict(v) for k, v in spec.custom_families.items()}
+    if spec.custom_families or spec.theme_css:
+        theme_out: dict[str, Any] = {}
+        if spec.custom_families:
+            theme_out["families"] = {k: _serialize_family(dict(v)) for k, v in spec.custom_families.items()}
+        if spec.theme_css:
+            theme_out["css"] = spec.theme_css
+        doc["theme"] = theme_out
     if spec.anchors:
         anchors_out: dict[str, Any] = {}
         for aid, anc in spec.anchors.items():
@@ -214,6 +256,11 @@ def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
         bundles_out: dict[str, Any] = {}
         for bid, b in spec.bundles.items():
             bd: dict[str, Any] = {}
+            if b.html_id:
+                bd["id"] = b.html_id
+            b_cls = _serialize_classes(b.css_classes)
+            if b_cls is not None:
+                bd["class"] = b_cls
             if b.text is not None:
                 bd["text"] = b.text
             if b.at is not None:
@@ -222,6 +269,8 @@ def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
                 bd["side"] = b.side
             if b.offset is not None:
                 bd["offset"] = b.offset
+            if b.rotate is not None:
+                bd["rotate"] = b.rotate
             if b.style is not None:
                 bd["style"] = b.style
             if b.count is not None:
@@ -240,7 +289,7 @@ def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
     edges_out: dict[str, Any] = {}
     for th in spec.threads:
         key = f"{th.src}->{th.tgt}"
-        ed = _serialize_thread(th, spec.layout.label_style)
+        ed = _serialize_thread(th, spec.layout.label_style, spec.layout.label_rotate)
         if key in edges_out:
             if isinstance(edges_out[key], list):
                 edges_out[key].append(ed)
@@ -253,5 +302,5 @@ def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
 
 
 def serialize_map_yaml(spec: MapSpec) -> str:
-    """Serialize a `MapSpec` to deterministic `rt-linkmap/v1` YAML."""
-    return yaml.safe_dump(map_spec_to_dict(spec), sort_keys=False, allow_unicode=True)
+    """Serialize a `MapSpec` to deterministic YAML text."""
+    return yaml.safe_dump(map_spec_to_dict(spec), sort_keys=False, allow_unicode=True, width=120)

@@ -20,7 +20,7 @@ from rt_plot.lattice import (
     pointy_hex_vertices,
     trim_polyline_to_hexes,
 )
-from rt_plot.model import InfoPill, MapSpec, Station, Thread, effective_tokens
+from rt_plot.model import Indicator, MapSpec, Station, Thread, effective_tokens
 from rt_plot.tokens import Tokens
 
 COMPASS_VECS: dict[str, tuple[float, float, str]] = {
@@ -32,6 +32,17 @@ COMPASS_VECS: dict[str, tuple[float, float, str]] = {
     "NW": (-0.76, -0.76, "end"),
     "SE": (0.76, 0.76, "start"),
     "SW": (-0.76, 0.76, "end"),
+}
+
+_COMPASS_SIGNS: dict[str, tuple[int, int]] = {
+    "N": (0, -1),
+    "NE": (1, -1),
+    "E": (1, 0),
+    "SE": (1, 1),
+    "S": (0, 1),
+    "SW": (-1, 1),
+    "W": (-1, 0),
+    "NW": (-1, -1),
 }
 
 
@@ -47,15 +58,17 @@ class LabelLayout:
     transform: str
     line_height: float
     obb: OrientedBox
-    style: str = "halo"  # "halo" | "pill" | "split_pill"
+    style: str = "normal"  # "normal" | "pill" | "split_pill"
     pill_rect: tuple[float, float, float, float] | None = None
     badge_text: str | None = None
     split_badge_w: float = 0.0
+    count_text: str | None = None
+    count_cap_w: float = 0.0
 
 
 @dataclass(frozen=True)
 class StationLayout:
-    """Canvas-positioned station hex, optional badge, and label."""
+    """Canvas-positioned station hex, optional badge, indicator, and label."""
 
     station: Station
     cx: float
@@ -64,11 +77,23 @@ class StationLayout:
     outer_r: float
     badge_rect: tuple[float, float, float, float] | None
     label: LabelLayout | None
-    badge_pos: str = "corner"
+    badge_pos: str = "NE"
     missing_badge_center: Point | None = None
-    info_pill_center: Point | None = None
-    info_pill_icon: str | None = None
-    info_pill_tone: str | None = None
+    indicator_center: Point | None = None
+    indicator_icon: str | None = None
+    indicator_tone: str | None = None
+
+    @property
+    def info_pill_center(self) -> Point | None:
+        return self.indicator_center
+
+    @property
+    def info_pill_icon(self) -> str | None:
+        return self.indicator_icon
+
+    @property
+    def info_pill_tone(self) -> str | None:
+        return self.indicator_tone
 
 
 @dataclass(frozen=True)
@@ -92,6 +117,8 @@ class BundleLabelLayout:
     state: str
     count: int
     label: LabelLayout
+    css_classes: tuple[str, ...] = ()
+    html_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -119,6 +146,8 @@ class ZoneLayout:
     bounds: tuple[float, float, float, float] | None
     label: LabelLayout | None
     edge_map: dict[str, tuple[Point, Point]] | None = None
+    css_classes: tuple[str, ...] = ()
+    html_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -238,7 +267,48 @@ def _shift_label(lbl: LabelLayout | None, dx: float, dy: float) -> LabelLayout |
         pill_rect=shifted_pill,
         badge_text=lbl.badge_text,
         split_badge_w=lbl.split_badge_w,
+        count_text=lbl.count_text,
+        count_cap_w=lbl.count_cap_w,
     )
+
+
+def _upright_angle(tx: float, ty: float) -> float:
+    ang = math.degrees(math.atan2(ty, tx))
+    if ang > 90.0:
+        ang -= 180.0
+    elif ang <= -90.0:
+        ang += 180.0
+    return 0.0 if abs(ang) <= 1.0 else ang
+
+
+def _badge_rect_for_pos(px: float, py: float, inner_r: float, outer_r: float, text: str, pos: str) -> tuple[float, float, float, float]:
+    sx, sy = _COMPASS_SIGNS.get(pos, (1, -1))
+    if pos in ("N", "S"):
+        bx = px
+        by = py + sy * (outer_r + 1.5)
+        bw = max(24.0, 6.2 * len(text) + 10.0)
+        bh = 15.0
+        return (bx - 0.5 * bw, by - 0.5 * bh, bw, bh)
+    if pos in ("E", "W"):
+        bw = max(16.0, 6.5 * len(text) + 6.0)
+        bh = 14.0
+        bx = px + sx * (outer_r + 0.5 * bw + 2.0)
+        by = py
+        return (bx - 0.5 * bw, by - 0.5 * bh, bw, bh)
+    bx = px + sx * inner_r * 0.78
+    by = py + sy * inner_r * 0.78
+    bw = max(16.0, 6.5 * len(text) + 6.0)
+    bh = 14.0
+    return (bx - 0.5 * bw, by - 0.5 * bh, bw, bh)
+
+
+def _indicator_center_for_pos(px: float, py: float, inner_r: float, outer_r: float, pos: str) -> Point:
+    sx, sy = _COMPASS_SIGNS.get(pos, (1, -1))
+    if pos in ("N", "S"):
+        return (px, py + sy * (outer_r + 2.0))
+    if pos in ("E", "W"):
+        return (px + sx * (outer_r + 3.0), py)
+    return (px + sx * inner_r * 0.72, py + sy * inner_r * 0.72)
 
 
 def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
@@ -269,7 +339,7 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
     grid_badges: dict[str, tuple[float, float, float, float] | None] = {}
     grid_badge_pos: dict[str, str] = {}
     grid_missing_badges: dict[str, Point | None] = {}
-    grid_info_pills: dict[str, tuple[Point, str, str] | None] = {}
+    grid_indicators: dict[str, tuple[Point, str, str] | None] = {}
     grid_station_labels: dict[str, LabelLayout | None] = {}
 
     full_xs: list[float] = []
@@ -288,48 +358,40 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
             full_xs.append(vx)
             full_ys.append(vy)
 
-        has_explicit_pill = isinstance(st.info_pill, InfoPill)
-        eff_badge_pos = "top" if (has_explicit_pill and st.badge_pos == "corner") else st.badge_pos
+        ind_occupies_ne = (
+            (isinstance(st.indicator, Indicator) and st.indicator.pos == "NE")
+            or (st.style == "missing" and st.indicator is None)
+        )
+        eff_badge_pos = (
+            "N" if (ind_occupies_ne and not st.badge_pos_explicit and st.badge_pos == "NE") else st.badge_pos
+        )
         grid_badge_pos[nid] = eff_badge_pos
 
         badge_rect: tuple[float, float, float, float] | None = None
         if st.badge:
-            if eff_badge_pos == "top":
-                bx = px
-                by = py - outer_r - 1.5
-                bw = max(24.0, 6.2 * len(st.badge) + 10.0)
-                bh = 15.0
-                badge_rect = (bx - 0.5 * bw, by - 0.5 * bh, bw, bh)
-                full_xs.extend((bx - 0.5 * bw, bx + 0.5 * bw))
-                full_ys.extend((by - 0.5 * bh, by + 0.5 * bh))
-            else:
-                bx = px + inner_r * 0.78
-                by = py - inner_r * 0.78
-                bw = max(16.0, 6.5 * len(st.badge) + 6.0)
-                badge_rect = (bx - 0.5 * bw, by - 7.0, bw, 14.0)
-                full_xs.extend((bx - 0.5 * bw, bx + 0.5 * bw))
-                full_ys.extend((by - 7.0, by + 7.0))
+            badge_rect = _badge_rect_for_pos(px, py, inner_r, outer_r, st.badge, eff_badge_pos)
+            rx, ry, bw, bh = badge_rect
+            full_xs.extend((rx, rx + bw))
+            full_ys.extend((ry, ry + bh))
         grid_badges[nid] = badge_rect
 
         missing_c: Point | None = None
-        info_pill_data: tuple[Point, str, str] | None = None
-        if st.info_pill is False:
+        indicator_data: tuple[Point, str, str] | None = None
+        if st.indicator is False:
             missing_c = None
-        elif isinstance(st.info_pill, InfoPill):
-            mx = px + inner_r * 0.72
-            my = py - inner_r * 0.72
-            tone = st.info_pill.tone or ("muted" if st.style == "missing" else "ink")
-            info_pill_data = ((mx, my), st.info_pill.icon, tone)
+        elif isinstance(st.indicator, Indicator):
+            mx, my = _indicator_center_for_pos(px, py, inner_r, outer_r, st.indicator.pos)
+            tone = st.indicator.tone or ("muted" if st.style == "missing" else "ink")
+            indicator_data = ((mx, my), st.indicator.icon, tone)
             full_xs.extend((mx - 6.5, mx + 6.5))
             full_ys.extend((my - 6.5, my + 6.5))
-        elif st.style == "missing" and not (st.badge and eff_badge_pos == "corner"):
-            mx = px + inner_r * 0.72
-            my = py - inner_r * 0.72
+        elif st.style == "missing" and not (st.badge and eff_badge_pos == "NE"):
+            mx, my = _indicator_center_for_pos(px, py, inner_r, outer_r, "NE")
             missing_c = (mx, my)
             full_xs.extend((mx - 6.5, mx + 6.5))
             full_ys.extend((my - 6.5, my + 6.5))
         grid_missing_badges[nid] = missing_c
-        grid_info_pills[nid] = info_pill_data
+        grid_indicators[nid] = indicator_data
 
         lbl_layout: LabelLayout | None = None
         if st.label:
@@ -433,21 +495,25 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                     lx += sign * nx * loff + float(zn.get("label_dx", 0.0))
                     ly += sign * ny * loff + float(zn.get("label_dy", 0.0))
                     anc = str(zn.get("label_anchor", "middle"))
+                    z_rot = zn.get("label_rotate", True)
+                    ang = _upright_angle(tx, ty) if z_rot else 0.0
 
                     if z_lstyle == "split_pill" and z_badge:
                         bw = len(z_badge) * zone_char_w + 12.0 * text_scale
                         tw = (len(zlabel) * zone_char_w + 14.0 * text_scale) if zlabel else 0.0
                         w = bw + tw
                         h = zone_line_h + 7.0 * text_scale
-                        cx = lx + 0.5 * w if anc == "start" else (lx - 0.5 * w if anc == "end" else lx)
-                        cy = ly
-                        obb = OrientedBox(cx=cx, cy=cy, half_w=0.5 * w, half_h=0.5 * h, angle_deg=0.0)
+                        dx_loc = 0.5 * w if anc == "start" else (-0.5 * w if anc == "end" else 0.0)
+                        rad = math.radians(ang)
+                        cx = lx + dx_loc * math.cos(rad)
+                        cy = ly + dx_loc * math.sin(rad)
+                        obb = OrientedBox(cx=cx, cy=cy, half_w=0.5 * w, half_h=0.5 * h, angle_deg=ang)
                         z_lbl = LabelLayout(
                             text=zlabel,
                             x=cx,
                             y=cy,
                             anchor="middle",
-                            angle_deg=0.0,
+                            angle_deg=ang,
                             transform="",
                             line_height=zone_line_h,
                             obb=obb,
@@ -457,11 +523,6 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                             split_badge_w=bw,
                         )
                     else:
-                        ang = math.degrees(math.atan2(ty, tx))
-                        if ang > 90.0:
-                            ang -= 180.0
-                        elif ang <= -90.0:
-                            ang += 180.0
                         obb = _estimate_label_obb(
                             zlabel, lx, ly, anc, ang, char_w=zone_char_w, line_height=zone_line_h
                         )
@@ -470,33 +531,49 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                             x=lx,
                             y=ly,
                             anchor=anc,
-                            angle_deg=ang if abs(ang) > 0.5 else 0.0,
+                            angle_deg=ang,
                             transform="",
                             line_height=zone_line_h,
                             obb=obb,
                         )
             else:
                 x0, y0, zw, zh = zg["bounds"]
-                lpos = str(zn.get("label_pos", "BL"))
+                lpos = str(zn.get("label_pos", "SW")).upper()
                 lside = str(zn.get("label_side", "inside"))
                 has_custom_rect_offset = ("label_offset" in zn) or (lside == "outside")
-                lx = x0 + 12.0 if "L" in lpos else x0 + zw - 12.0
-                if has_custom_rect_offset:
-                    default_rect_off = 12.0 * text_scale
-                    roff = parse_length(zn["label_offset"], dx_cell) if "label_offset" in zn else default_rect_off
-                    if lside == "outside":
-                        ly = (y0 - roff) if "T" in lpos else (y0 + zh + roff)
-                    else:
-                        ly = (y0 + roff) if "T" in lpos else (y0 + zh - roff)
+                default_rect_off = 12.0 * text_scale
+                roff = parse_length(zn["label_offset"], dx_cell) if "label_offset" in zn else default_rect_off
+
+                if lpos in ("N", "S"):
+                    lx = x0 + 0.5 * zw
+                    default_anc = "middle"
+                elif "W" in lpos:
+                    lx = (x0 - roff) if (lpos == "W" and lside == "outside") else (x0 + 12.0)
+                    default_anc = "end" if (lpos == "W" and lside == "outside") else "start"
                 else:
-                    ly = y0 + 15.0 if "T" in lpos else y0 + zh - 12.0
-                anc = "start" if "L" in lpos else "end"
+                    lx = (x0 + zw + roff) if (lpos == "E" and lside == "outside") else (x0 + zw - 12.0)
+                    default_anc = "start" if (lpos == "E" and lside == "outside") else "end"
+
+                if lpos in ("E", "W"):
+                    ly = y0 + 0.5 * zh
+                elif "N" in lpos:
+                    if has_custom_rect_offset:
+                        ly = (y0 - roff) if lside == "outside" else (y0 + roff)
+                    else:
+                        ly = y0 + 15.0
+                else:
+                    if has_custom_rect_offset:
+                        ly = (y0 + zh + roff) if lside == "outside" else (y0 + zh - roff)
+                    else:
+                        ly = y0 + zh - 12.0
+
+                anc = str(zn.get("label_anchor", default_anc))
                 if z_lstyle == "split_pill" and z_badge:
                     bw = len(z_badge) * zone_char_w + 12.0 * text_scale
                     tw = (len(zlabel) * zone_char_w + 14.0 * text_scale) if zlabel else 0.0
                     w = bw + tw
                     h = zone_line_h + 7.0 * text_scale
-                    cx = lx + 0.5 * w if anc == "start" else lx - 0.5 * w
+                    cx = lx + 0.5 * w if anc == "start" else (lx - 0.5 * w if anc == "end" else lx)
                     cy = ly
                     obb = OrientedBox(cx=cx, cy=cy, half_w=0.5 * w, half_h=0.5 * h, angle_deg=0.0)
                     z_lbl = LabelLayout(
@@ -662,13 +739,14 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         base_text = b_ov.text if (b_ov and b_ov.text is not None) else first_th.label
         count_opt = b_ov.count if (b_ov and b_ov.count is not None) else first_th.label_count
         if count_opt is False:
-            disp_text = base_text
+            count_text: str | None = None
         elif isinstance(count_opt, int) and not isinstance(count_opt, bool):
-            disp_text = f"{base_text} \u00d7{count_opt}"
+            count_text = str(count_opt)
         else:
-            disp_text = f"{base_text} \u00d7{count}"
+            count_text = str(count)
 
-        b_style = (b_ov.style if (b_ov and b_ov.style is not None) else None) or "pill"
+        b_style = (b_ov.style if (b_ov and b_ov.style is not None) else None) or first_th.label_style or "pill"
+        b_rotate = b_ov.rotate if (b_ov and b_ov.rotate is not None) else first_th.label_rotate
         b_at = b_ov.at if (b_ov and b_ov.at is not None) else first_th.label_at
         b_side = b_ov.side if (b_ov and b_ov.side is not None) else first_th.label_side
         b_off_raw = (
@@ -716,39 +794,65 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         bx += b_dx
         by += b_dy
 
+        ang = _upright_angle(ref_tangent[0], ref_tangent[1]) if b_rotate else 0.0
+
         if b_style == "pill":
             pad_x = 7.0 * text_scale
             pad_y = 3.5 * text_scale
-            obb = _estimate_label_obb(
-                disp_text, bx, by, "middle", 0.0, char_w=rel_char_w, line_height=rel_line_h, pad_x=pad_x, pad_y=pad_y
-            )
-            lbl = LabelLayout(
-                text=disp_text,
-                x=bx,
-                y=by,
-                anchor="middle",
-                angle_deg=0.0,
-                transform="",
-                line_height=rel_line_h,
-                obb=obb,
-                style="pill",
-                pill_rect=_make_pill_rect(obb),
-            )
+            if count_text is not None:
+                lines = base_text.split("\n")
+                max_chars = max((len(line) for line in lines), default=0)
+                text_w = max_chars * rel_char_w + 2.0 * pad_x
+                cap_w = max(18.0 * text_scale, len(count_text) * rel_char_w + 10.0 * text_scale)
+                total_w = text_w + cap_w
+                total_h = len(lines) * rel_line_h + 2.0 * pad_y
+                obb = OrientedBox(cx=bx, cy=by, half_w=0.5 * total_w, half_h=0.5 * total_h, angle_deg=ang)
+                lbl = LabelLayout(
+                    text=base_text,
+                    x=bx,
+                    y=by,
+                    anchor="middle",
+                    angle_deg=ang,
+                    transform="",
+                    line_height=rel_line_h,
+                    obb=obb,
+                    style="pill",
+                    pill_rect=_make_pill_rect(obb),
+                    count_text=count_text,
+                    count_cap_w=cap_w,
+                )
+            else:
+                obb = _estimate_label_obb(
+                    base_text, bx, by, "middle", ang, char_w=rel_char_w, line_height=rel_line_h, pad_x=pad_x, pad_y=pad_y
+                )
+                lbl = LabelLayout(
+                    text=base_text,
+                    x=bx,
+                    y=by,
+                    anchor="middle",
+                    angle_deg=ang,
+                    transform="",
+                    line_height=rel_line_h,
+                    obb=obb,
+                    style="pill",
+                    pill_rect=_make_pill_rect(obb),
+                )
             bundle_pill_by_id[bid] = obb
         else:
+            disp_text = f"{base_text} ({count_text})" if count_text is not None else base_text
             obb = _estimate_label_obb(
-                disp_text, bx, by, "middle", 0.0, char_w=rel_char_w, line_height=rel_line_h
+                disp_text, bx, by, "middle", ang, char_w=rel_char_w, line_height=rel_line_h
             )
             lbl = LabelLayout(
                 text=disp_text,
                 x=bx,
                 y=by,
                 anchor="middle",
-                angle_deg=0.0,
+                angle_deg=ang,
                 transform="",
                 line_height=rel_line_h,
                 obb=obb,
-                style="halo",
+                style="normal",
             )
 
         for cx_o, cy_o in obb.corners():
@@ -768,6 +872,8 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                 state=first_th.state,
                 count=count,
                 label=lbl,
+                css_classes=b_ov.css_classes if b_ov else (),
+                html_id=b_ov.html_id if b_ov else None,
             )
         )
 
@@ -802,13 +908,7 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
             anchor = th.label_anchor or "middle"
             ang = 0.0
             if th.label_rotate:
-                ang = math.degrees(math.atan2(ty, tx))
-                if ang > 90.0:
-                    ang -= 180.0
-                elif ang <= -90.0:
-                    ang += 180.0
-                if abs(ang) <= 1.0:
-                    ang = 0.0
+                ang = _upright_angle(tx, ty)
             elif th.label_anchor is None and abs(loff) > 1e-6:
                 if th.label_side == "left":
                     anchor = "end"
@@ -871,7 +971,7 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         return (origin_x + pt[0], origin_y + pt[1])
 
     zones_out: list[ZoneLayout] = []
-    for zg, z_lbl in zip(zone_geoms, grid_zone_labels):
+    for zn_spec, zg, z_lbl in zip(spec.zones, zone_geoms, grid_zone_labels):
         cpts = tuple(shift_pt(p) for p in zg["points"])
         bounds = None
         if zg["shape"] == "rect":
@@ -892,6 +992,8 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                 bounds=bounds,
                 label=_shift_label(z_lbl, origin_x, origin_y),
                 edge_map=edge_map_c,
+                css_classes=zn_spec.css_classes,
+                html_id=zn_spec.html_id,
             )
         )
 
@@ -904,8 +1006,8 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         )
         mbc = grid_missing_badges[nid]
         shifted_mbc = shift_pt(mbc) if mbc is not None else None
-        ip_data = grid_info_pills[nid]
-        shifted_ipc = shift_pt(ip_data[0]) if ip_data is not None else None
+        ind_data = grid_indicators[nid]
+        shifted_ipc = shift_pt(ind_data[0]) if ind_data is not None else None
         stations_out[nid] = StationLayout(
             station=st,
             cx=cx,
@@ -916,9 +1018,9 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
             label=_shift_label(grid_station_labels[nid], origin_x, origin_y),
             badge_pos=grid_badge_pos[nid],
             missing_badge_center=shifted_mbc,
-            info_pill_center=shifted_ipc,
-            info_pill_icon=ip_data[1] if ip_data is not None else None,
-            info_pill_tone=ip_data[2] if ip_data is not None else None,
+            indicator_center=shifted_ipc,
+            indicator_icon=ind_data[1] if ind_data is not None else None,
+            indicator_tone=ind_data[2] if ind_data is not None else None,
         )
 
     threads_out: list[ThreadLayout] = []
@@ -956,6 +1058,8 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                 state=bl.state,
                 count=bl.count,
                 label=shifted_bl_lbl,
+                css_classes=bl.css_classes,
+                html_id=bl.html_id,
             )
         )
 

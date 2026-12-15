@@ -53,6 +53,8 @@ interface PyDumpMap {
   bundle_labels: Array<{
     id: string;
     text: string;
+    count_text: string | null;
+    angle_deg: number;
     x: number;
     y: number;
     pill_rect: [number, number, number, number] | null;
@@ -104,6 +106,8 @@ for f in files:
             {
                 "id": bl.id,
                 "text": bl.label.text,
+                "count_text": bl.label.count_text,
+                "angle_deg": bl.label.angle_deg,
                 "x": bl.label.x,
                 "y": bl.label.y,
                 "pill_rect": list(bl.label.pill_rect) if bl.label.pill_rect else None,
@@ -222,6 +226,8 @@ describe("Python <-> TypeScript parity suite across all 14 canonical & example m
         const tsBl = lay.bundleLabels[b]!;
         assert.equal(tsBl.id, pyBl.id);
         assert.equal(tsBl.label.text, pyBl.text);
+        assert.equal(tsBl.label.countText ?? null, pyBl.count_text);
+        assert.ok(Math.abs(tsBl.label.angleDeg - pyBl.angle_deg) < 0.05);
         assert.ok(Math.abs(tsBl.label.x - pyBl.x) < 0.05);
         assert.ok(Math.abs(tsBl.label.y - pyBl.y) < 0.05);
       }
@@ -240,7 +246,7 @@ describe("Python <-> TypeScript parity suite across all 14 canonical & example m
       // Render both themes cleanly
       for (const theme of ["light", "dark"] as const) {
         const svg = renderMapSvg(spec, { theme, layout: lay });
-        assert.match(svg, /^<svg xmlns=/);
+        assert.match(svg, /^<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
       }
 
       // Round-trip YAML serialization invariance

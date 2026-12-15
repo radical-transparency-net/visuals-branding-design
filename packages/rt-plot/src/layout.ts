@@ -14,6 +14,7 @@ import {
 import { effectiveTokens } from "./model.js";
 import { DEFAULT_TOKENS } from "./tokens.js";
 import type {
+  BadgePos,
   BundleLabelLayout,
   ChevronLayout,
   ComputedLayout,
@@ -39,6 +40,17 @@ export const COMPASS_VECS: Record<string, [number, number, TextAnchor]> = {
   NW: [-0.76, -0.76, "end"],
   SE: [0.76, 0.76, "start"],
   SW: [-0.76, 0.76, "end"],
+};
+
+const COMPASS_SIGNS: Record<string, [number, number]> = {
+  N: [0, -1],
+  NE: [1, -1],
+  E: [1, 0],
+  SE: [1, 1],
+  S: [0, 1],
+  SW: [-1, 1],
+  W: [-1, 0],
+  NW: [-1, -1],
 };
 
 function labelNormal(tx: number, ty: number, side: string): Point {
@@ -125,6 +137,54 @@ function shiftLabel(lbl: LabelLayout | null, dx: number, dy: number): LabelLayou
   };
 }
 
+function uprightAngle(tx: number, ty: number): number {
+  let ang = (Math.atan2(ty, tx) * 180) / Math.PI;
+  if (ang > 90.0) ang -= 180.0;
+  else if (ang <= -90.0) ang += 180.0;
+  return Math.abs(ang) <= 1.0 ? 0.0 : ang;
+}
+
+function badgeRectForPos(
+  px: number,
+  py: number,
+  innerR: number,
+  outerR: number,
+  text: string,
+  pos: string,
+): [number, number, number, number] {
+  const [sx, sy] = COMPASS_SIGNS[pos] ?? [1, -1];
+  if (pos === "N" || pos === "S") {
+    const bx = px;
+    const by = py + sy * (outerR + 1.5);
+    const bw = Math.max(24.0, 6.2 * text.length + 10.0);
+    const bh = 15.0;
+    return [bx - 0.5 * bw, by - 0.5 * bh, bw, bh];
+  }
+  if (pos === "E" || pos === "W") {
+    const bw = Math.max(16.0, 6.5 * text.length + 6.0);
+    const bh = 14.0;
+    const bx = px + sx * (outerR + 0.5 * bw + 2.0);
+    const by = py;
+    return [bx - 0.5 * bw, by - 0.5 * bh, bw, bh];
+  }
+  const bx = px + sx * innerR * 0.78;
+  const by = py + sy * innerR * 0.78;
+  const bw = Math.max(16.0, 6.5 * text.length + 6.0);
+  const bh = 14.0;
+  return [bx - 0.5 * bw, by - 0.5 * bh, bw, bh];
+}
+
+function indicatorCenterForPos(px: number, py: number, innerR: number, outerR: number, pos: string): Point {
+  const [sx, sy] = COMPASS_SIGNS[pos] ?? [1, -1];
+  if (pos === "N" || pos === "S") {
+    return [px, py + sy * (outerR + 2.0)];
+  }
+  if (pos === "E" || pos === "W") {
+    return [px + sx * (outerR + 3.0), py];
+  }
+  return [px + sx * innerR * 0.72, py + sy * innerR * 0.72];
+}
+
 interface PreThreadData {
   thread: Thread;
   rawPts: Point[];
@@ -161,9 +221,9 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
   const gridStationOuterR: Record<string, number> = {};
   const gridStationInnerR: Record<string, number> = {};
   const gridBadges: Record<string, [number, number, number, number] | null> = {};
-  const gridBadgePos: Record<string, "corner" | "top"> = {};
+  const gridBadgePos: Record<string, BadgePos> = {};
   const gridMissingBadges: Record<string, Point | null> = {};
-  const gridInfoPills: Record<string, [Point, string, string] | null> = {};
+  const gridIndicators: Record<string, [Point, string, string] | null> = {};
   const gridStationLabels: Record<string, LabelLayout | null> = {};
 
   const fullXs: number[] = [];
@@ -183,51 +243,40 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       fullYs.push(vy);
     }
 
-    const hasExplicitPill = st.infoPill !== null && st.infoPill !== false;
-    const effBadgePos = hasExplicitPill && st.badgePos === "corner" ? "top" : st.badgePos;
+    const indOccupiesNe =
+      (st.indicator !== null && st.indicator !== false && st.indicator.pos === "NE") ||
+      (st.style === "missing" && st.indicator === null);
+    const effBadgePos: BadgePos =
+      indOccupiesNe && !st.badgePosExplicit && st.badgePos === "NE" ? "N" : st.badgePos;
     gridBadgePos[nid] = effBadgePos;
 
     let badgeRect: [number, number, number, number] | null = null;
     if (st.badge) {
-      if (effBadgePos === "top") {
-        const bx = px;
-        const by = py - outerR - 1.5;
-        const bw = Math.max(24.0, 6.2 * st.badge.length + 10.0);
-        const bh = 15.0;
-        badgeRect = [bx - 0.5 * bw, by - 0.5 * bh, bw, bh];
-        fullXs.push(bx - 0.5 * bw, bx + 0.5 * bw);
-        fullYs.push(by - 0.5 * bh, by + 0.5 * bh);
-      } else {
-        const bx = px + innerR * 0.78;
-        const by = py - innerR * 0.78;
-        const bw = Math.max(16.0, 6.5 * st.badge.length + 6.0);
-        badgeRect = [bx - 0.5 * bw, by - 7.0, bw, 14.0];
-        fullXs.push(bx - 0.5 * bw, bx + 0.5 * bw);
-        fullYs.push(by - 7.0, by + 7.0);
-      }
+      badgeRect = badgeRectForPos(px, py, innerR, outerR, st.badge, effBadgePos);
+      const [rx, ry, bw, bh] = badgeRect;
+      fullXs.push(rx, rx + bw);
+      fullYs.push(ry, ry + bh);
     }
     gridBadges[nid] = badgeRect;
 
     let missingC: Point | null = null;
-    let infoPillData: [Point, string, string] | null = null;
-    if (st.infoPill === false) {
+    let indicatorData: [Point, string, string] | null = null;
+    if (st.indicator === false) {
       missingC = null;
-    } else if (st.infoPill !== null) {
-      const mx = px + innerR * 0.72;
-      const my = py - innerR * 0.72;
-      const tone = st.infoPill.tone || (st.style === "missing" ? "muted" : "ink");
-      infoPillData = [[mx, my], st.infoPill.icon, tone];
+    } else if (st.indicator !== null) {
+      const [mx, my] = indicatorCenterForPos(px, py, innerR, outerR, st.indicator.pos);
+      const tone = st.indicator.tone || (st.style === "missing" ? "muted" : "ink");
+      indicatorData = [[mx, my], st.indicator.icon, tone];
       fullXs.push(mx - 6.5, mx + 6.5);
       fullYs.push(my - 6.5, my + 6.5);
-    } else if (st.style === "missing" && !(st.badge && effBadgePos === "corner")) {
-      const mx = px + innerR * 0.72;
-      const my = py - innerR * 0.72;
+    } else if (st.style === "missing" && !(st.badge && effBadgePos === "NE")) {
+      const [mx, my] = indicatorCenterForPos(px, py, innerR, outerR, "NE");
       missingC = [mx, my];
       fullXs.push(mx - 6.5, mx + 6.5);
       fullYs.push(my - 6.5, my + 6.5);
     }
     gridMissingBadges[nid] = missingC;
-    gridInfoPills[nid] = infoPillData;
+    gridIndicators[nid] = indicatorData;
 
     let lblLayout: LabelLayout | null = null;
     if (st.label) {
@@ -288,6 +337,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
         pillRect,
         badgeText: null,
         splitBadgeW: 0.0,
+        countText: null,
+        countCapW: 0.0,
       };
       for (const [cxO, cyO] of obbCorners(obb)) {
         fullXs.push(cxO);
@@ -350,21 +401,25 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
           lx += sign * nx * loff + Number(zn.label_dx ?? 0.0);
           ly += sign * ny * loff + Number(zn.label_dy ?? 0.0);
           const anc = String(zn.label_anchor ?? "middle") as TextAnchor;
+          const zRot = zn.label_rotate !== undefined ? Boolean(zn.label_rotate) : true;
+          const ang = zRot ? uprightAngle(tx, ty) : 0.0;
 
           if (zLstyle === "split_pill" && zBadge) {
             const bw = zBadge.length * zoneCharW + 12.0 * textScale;
             const tw = zlabel ? zlabel.length * zoneCharW + 14.0 * textScale : 0.0;
             const w = bw + tw;
             const h = zoneLineH + 7.0 * textScale;
-            const cx = anc === "start" ? lx + 0.5 * w : anc === "end" ? lx - 0.5 * w : lx;
-            const cy = ly;
-            const obb: OrientedBoxData = { cx, cy, halfW: 0.5 * w, halfH: 0.5 * h, angleDeg: 0.0 };
+            const dxLoc = anc === "start" ? 0.5 * w : anc === "end" ? -0.5 * w : 0.0;
+            const rad = (ang * Math.PI) / 180;
+            const cx = lx + dxLoc * Math.cos(rad);
+            const cy = ly + dxLoc * Math.sin(rad);
+            const obb: OrientedBoxData = { cx, cy, halfW: 0.5 * w, halfH: 0.5 * h, angleDeg: ang };
             zLbl = {
               text: zlabel,
               x: cx,
               y: cy,
               anchor: "middle",
-              angleDeg: 0.0,
+              angleDeg: ang,
               transform: "",
               lineHeight: zoneLineH,
               obb,
@@ -372,56 +427,77 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
               pillRect: makePillRect(obb),
               badgeText: zBadge,
               splitBadgeW: bw,
+              countText: null,
+              countCapW: 0.0,
             };
           } else {
-            let ang = (Math.atan2(ty, tx) * 180) / Math.PI;
-            if (ang > 90.0) ang -= 180.0;
-            else if (ang <= -90.0) ang += 180.0;
             const obb = estimateLabelObb(zlabel, lx, ly, anc, ang, zoneCharW, zoneLineH);
             zLbl = {
               text: zlabel,
               x: lx,
               y: ly,
               anchor: anc,
-              angleDeg: Math.abs(ang) > 0.5 ? ang : 0.0,
+              angleDeg: ang,
               transform: "",
               lineHeight: zoneLineH,
               obb,
-              style: "halo",
+              style: "normal",
               pillRect: null,
               badgeText: null,
               splitBadgeW: 0.0,
+              countText: null,
+              countCapW: 0.0,
             };
           }
         }
       } else {
         const [x0, y0, zw, zh] = zg.bounds!;
-        const lpos = String(zn.label_pos ?? "BL");
+        const lpos = String(zn.label_pos ?? "SW").toUpperCase();
         const lside = String(zn.label_side ?? "inside");
         const hasCustomRectOffset = "label_offset" in zn || lside === "outside";
-        const lx = lpos.includes("L") ? x0 + 12.0 : x0 + zw - 12.0;
+        const defaultRectOff = 12.0 * textScale;
+        const roff =
+          "label_offset" in zn && zn.label_offset !== undefined
+            ? parseLength(zn.label_offset as LengthValue, dxCell)
+            : defaultRectOff;
+
+        let lx: number;
+        let defaultAnc: TextAnchor;
+        if (lpos === "N" || lpos === "S") {
+          lx = x0 + 0.5 * zw;
+          defaultAnc = "middle";
+        } else if (lpos.includes("W")) {
+          lx = lpos === "W" && lside === "outside" ? x0 - roff : x0 + 12.0;
+          defaultAnc = lpos === "W" && lside === "outside" ? "end" : "start";
+        } else {
+          lx = lpos === "E" && lside === "outside" ? x0 + zw + roff : x0 + zw - 12.0;
+          defaultAnc = lpos === "E" && lside === "outside" ? "start" : "end";
+        }
+
         let ly: number;
-        if (hasCustomRectOffset) {
-          const defaultRectOff = 12.0 * textScale;
-          const roff =
-            "label_offset" in zn && zn.label_offset !== undefined
-              ? parseLength(zn.label_offset as LengthValue, dxCell)
-              : defaultRectOff;
-          if (lside === "outside") {
-            ly = lpos.includes("T") ? y0 - roff : y0 + zh + roff;
+        if (lpos === "E" || lpos === "W") {
+          ly = y0 + 0.5 * zh;
+        } else if (lpos.includes("N")) {
+          if (hasCustomRectOffset) {
+            ly = lside === "outside" ? y0 - roff : y0 + roff;
           } else {
-            ly = lpos.includes("T") ? y0 + roff : y0 + zh - roff;
+            ly = y0 + 15.0;
           }
         } else {
-          ly = lpos.includes("T") ? y0 + 15.0 : y0 + zh - 12.0;
+          if (hasCustomRectOffset) {
+            ly = lside === "outside" ? y0 + zh + roff : y0 + zh - roff;
+          } else {
+            ly = y0 + zh - 12.0;
+          }
         }
-        const anc: TextAnchor = lpos.includes("L") ? "start" : "end";
+
+        const anc = (zn.label_anchor ?? defaultAnc) as TextAnchor;
         if (zLstyle === "split_pill" && zBadge) {
           const bw = zBadge.length * zoneCharW + 12.0 * textScale;
           const tw = zlabel ? zlabel.length * zoneCharW + 14.0 * textScale : 0.0;
           const w = bw + tw;
           const h = zoneLineH + 7.0 * textScale;
-          const cx = anc === "start" ? lx + 0.5 * w : lx - 0.5 * w;
+          const cx = anc === "start" ? lx + 0.5 * w : anc === "end" ? lx - 0.5 * w : lx;
           const cy = ly;
           const obb: OrientedBoxData = { cx, cy, halfW: 0.5 * w, halfH: 0.5 * h, angleDeg: 0.0 };
           zLbl = {
@@ -437,6 +513,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
             pillRect: makePillRect(obb),
             badgeText: zBadge,
             splitBadgeW: bw,
+            countText: null,
+            countCapW: 0.0,
           };
         } else {
           const obb = estimateLabelObb(zlabel, lx, ly, anc, 0.0, zoneCharW, zoneLineH);
@@ -449,10 +527,12 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
             transform: "",
             lineHeight: zoneLineH,
             obb,
-            style: "halo",
+            style: "normal",
             pillRect: null,
             badgeText: null,
             splitBadgeW: 0.0,
+            countText: null,
+            countCapW: 0.0,
           };
         }
       }
@@ -597,12 +677,13 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
     const baseText = bOv?.text != null ? bOv.text : firstTh.label;
     const countOpt = bOv?.count !== undefined && bOv.count !== null ? bOv.count : firstTh.labelCount;
 
-    let dispText: string;
-    if (countOpt === false) dispText = baseText;
-    else if (typeof countOpt === "number") dispText = `${baseText} \u00d7${countOpt}`;
-    else dispText = `${baseText} \u00d7${count}`;
+    let countText: string | null;
+    if (countOpt === false) countText = null;
+    else if (typeof countOpt === "number") countText = String(countOpt);
+    else countText = String(count);
 
-    const bStyle = bOv?.style ?? "pill";
+    const bStyle = bOv?.style ?? firstTh.labelStyle ?? "pill";
+    const bRotate = bOv?.rotate !== undefined && bOv.rotate !== null ? bOv.rotate : firstTh.labelRotate;
     const bAt = bOv?.at ?? firstTh.labelAt;
     const bSide = bOv?.side ?? firstTh.labelSide;
     const bOffRaw: LengthValue =
@@ -663,49 +744,77 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
     bx += bDx;
     by += bDy;
 
+    const ang = bRotate ? uprightAngle(refTangent[0], refTangent[1]) : 0.0;
+
     let lbl: LabelLayout;
     if (bStyle === "pill") {
-      const obb = estimateLabelObb(
-        dispText,
-        bx,
-        by,
-        "middle",
-        0.0,
-        relCharW,
-        relLineH,
-        7.0 * textScale,
-        3.5 * textScale,
-      );
-      lbl = {
-        text: dispText,
-        x: bx,
-        y: by,
-        anchor: "middle",
-        angleDeg: 0.0,
-        transform: "",
-        lineHeight: relLineH,
-        obb,
-        style: "pill",
-        pillRect: makePillRect(obb),
-        badgeText: null,
-        splitBadgeW: 0.0,
-      };
-      bundlePillById[bid] = obb;
+      const padX = 7.0 * textScale;
+      const padY = 3.5 * textScale;
+      if (countText !== null) {
+        const lines = baseText.split("\n");
+        let maxChars = 0;
+        for (const line of lines) {
+          if (line.length > maxChars) maxChars = line.length;
+        }
+        const textW = maxChars * relCharW + 2.0 * padX;
+        const capW = Math.max(18.0 * textScale, countText.length * relCharW + 10.0 * textScale);
+        const totalW = textW + capW;
+        const totalH = lines.length * relLineH + 2.0 * padY;
+        const obb: OrientedBoxData = { cx: bx, cy: by, halfW: 0.5 * totalW, halfH: 0.5 * totalH, angleDeg: ang };
+        lbl = {
+          text: baseText,
+          x: bx,
+          y: by,
+          anchor: "middle",
+          angleDeg: ang,
+          transform: "",
+          lineHeight: relLineH,
+          obb,
+          style: "pill",
+          pillRect: makePillRect(obb),
+          badgeText: null,
+          splitBadgeW: 0.0,
+          countText,
+          countCapW: capW,
+        };
+      } else {
+        const obb = estimateLabelObb(baseText, bx, by, "middle", ang, relCharW, relLineH, padX, padY);
+        lbl = {
+          text: baseText,
+          x: bx,
+          y: by,
+          anchor: "middle",
+          angleDeg: ang,
+          transform: "",
+          lineHeight: relLineH,
+          obb,
+          style: "pill",
+          pillRect: makePillRect(obb),
+          badgeText: null,
+          splitBadgeW: 0.0,
+          countText: null,
+          countCapW: 0.0,
+        };
+      }
+      bundlePillById[bid] = lbl.obb;
     } else {
-      const obb = estimateLabelObb(dispText, bx, by, "middle", 0.0, relCharW, relLineH);
+      const dispText = countText !== null ? `${baseText} (${countText})` : baseText;
+      const obb = estimateLabelObb(dispText, bx, by, "middle", ang, relCharW, relLineH);
       lbl = {
         text: dispText,
         x: bx,
         y: by,
         anchor: "middle",
-        angleDeg: 0.0,
+        angleDeg: ang,
         transform: "",
         lineHeight: relLineH,
         obb,
-        style: "halo",
+        style: "normal",
         pillRect: null,
         badgeText: null,
         splitBadgeW: 0.0,
+        countText: null,
+        countCapW: 0.0,
       };
     }
 
@@ -725,6 +834,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       state: firstTh.state,
       count,
       label: lbl,
+      cssClasses: bOv?.cssClasses ?? [],
+      htmlId: bOv?.htmlId ?? null,
     });
   }
 
@@ -766,10 +877,7 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       let anchor: TextAnchor = th.labelAnchor ?? "middle";
       let ang = 0.0;
       if (th.labelRotate) {
-        ang = (Math.atan2(ty, tx) * 180) / Math.PI;
-        if (ang > 90.0) ang -= 180.0;
-        else if (ang <= -90.0) ang += 180.0;
-        if (Math.abs(ang) <= 1.0) ang = 0.0;
+        ang = uprightAngle(tx, ty);
       } else if (th.labelAnchor === null && Math.abs(loff) > 1e-6) {
         if (th.labelSide === "left") anchor = "end";
         else if (th.labelSide === "right") anchor = "start";
@@ -807,6 +915,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
         pillRect,
         badgeText: null,
         splitBadgeW: 0.0,
+        countText: null,
+        countCapW: 0.0,
       };
       for (const [cxO, cyO] of obbCorners(obb)) {
         fullXs.push(cxO);
@@ -846,6 +956,7 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
   const shiftPt = (pt: Point): Point => [originX + pt[0], originY + pt[1]];
 
   const zonesOut: ZoneLayout[] = zoneGeoms.map((zg, i) => {
+    const znSpec = spec.zones[i]!;
     const cpts = zg.points.map(shiftPt);
     let bounds: [number, number, number, number] | null = null;
     if (zg.shape === "rect" && zg.bounds) {
@@ -867,6 +978,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       bounds,
       label: shiftLabel(gridZoneLabels[i] ?? null, originX, originY),
       edgeMap: edgeMapC,
+      cssClasses: znSpec.cssClasses,
+      htmlId: znSpec.htmlId,
     };
   });
 
@@ -879,8 +992,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       : null;
     const mbc = gridMissingBadges[nid] ?? null;
     const shiftedMbc = mbc ? shiftPt(mbc) : null;
-    const ipData = gridInfoPills[nid] ?? null;
-    const shiftedIpc = ipData ? shiftPt(ipData[0]) : null;
+    const indData = gridIndicators[nid] ?? null;
+    const shiftedIpc = indData ? shiftPt(indData[0]) : null;
     stationsOut[nid] = {
       station: st,
       cx,
@@ -891,9 +1004,9 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       label: shiftLabel(gridStationLabels[nid] ?? null, originX, originY),
       badgePos: gridBadgePos[nid] ?? st.badgePos,
       missingBadgeCenter: shiftedMbc,
-      infoPillCenter: shiftedIpc,
-      infoPillIcon: ipData ? ipData[1] : null,
-      infoPillTone: ipData ? ipData[2] : null,
+      indicatorCenter: shiftedIpc,
+      indicatorIcon: indData ? indData[1] : null,
+      indicatorTone: indData ? indData[2] : null,
     };
   }
 

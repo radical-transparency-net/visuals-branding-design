@@ -55,7 +55,7 @@ const tokens = mergeTokens(DEFAULT_TOKENS, {
   families: {
     prov_flow: {
       label: "PROV Control Flow",
-      relations: ["prov:wasInformedBy"],
+      types: ["prov:wasInformedBy"],
       light: "#a62c4b",
       dark: "#f07896",
     },
@@ -87,9 +87,12 @@ schema: rt-linkmap/v1
 id: example
 title: "Example"
 layout:
-  label_style: pill
-  bundle_labels: auto
+  label:
+    style: pill
+    bundle: auto
 nodes: ...
 edges: ...
 ```
 ````
+
+Every rendered SVG receives an isolated `#<svg-id>` scope and suffixed `<defs>` IDs so multiple `rt-linkmap` Mermaid diagrams (light, dark, custom `theme.css`) render side-by-side without collisions. See [`cartography/CSS.md`](../../cartography/CSS.md) for the CSS class reference.

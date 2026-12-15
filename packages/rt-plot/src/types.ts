@@ -2,9 +2,10 @@ export type Point = [number, number];
 
 export type ThemeMode = "light" | "dark";
 export type VisualState = "normal" | "dimmed" | "highlighted";
-export type LabelStyle = "halo" | "pill";
+export type LabelStyle = "normal" | "pill";
 export type StationStyle = "normal" | "hub" | "deprecated" | "missing";
-export type BadgePos = "corner" | "top";
+export type CompassPos = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
+export type BadgePos = CompassPos;
 export type TextAnchor = "start" | "middle" | "end";
 
 export interface GridSpec {
@@ -84,6 +85,7 @@ export interface LayoutConfig {
   textScale: number;
   margin: [LengthValue, LengthValue, LengthValue, LengthValue];
   labelStyle: LabelStyle;
+  labelRotate: boolean;
   bundleLabels: "false" | "auto";
 }
 
@@ -100,16 +102,22 @@ export interface BundleOverride {
   at?: number | null;
   side?: string | null;
   offset?: LengthValue | null;
+  rotate?: boolean | null;
   style?: LabelStyle | null;
   count?: number | false | null;
   dx: number;
   dy: number;
+  cssClasses: string[];
+  htmlId: string | null;
 }
 
-export interface InfoPill {
+export interface Indicator {
   icon: string;
   tone: string | null;
+  pos: CompassPos;
 }
+
+export type InfoPill = Indicator;
 
 export interface Station {
   id: string;
@@ -120,7 +128,8 @@ export interface Station {
   state: VisualState;
   badge: string | null;
   badgePos: BadgePos;
-  infoPill: InfoPill | false | null;
+  badgePosExplicit: boolean;
+  indicator: Indicator | false | null;
   label: string;
   labelPos: string | null;
   labelOffsetXY: [LengthValue, LengthValue] | null;
@@ -128,6 +137,8 @@ export interface Station {
   labelAnchor: TextAnchor | null;
   labelStyle: LabelStyle;
   labelMaxChars: number | null;
+  cssClasses: string[];
+  htmlId: string | null;
 }
 
 export interface Thread {
@@ -157,15 +168,20 @@ export interface Thread {
   firstAnchor: string | null;
   lastAnchor: string | null;
   rawRoute: unknown[];
+  cssClasses: string[];
+  htmlId: string | null;
 }
 
 export interface Zone {
   id: string;
   raw: Record<string, unknown>;
+  cssClasses: string[];
+  htmlId: string | null;
 }
 
 export interface CustomFamilyInput {
   label?: string;
+  types?: string[];
   relations?: string[];
   light: string;
   dark: string;
@@ -179,6 +195,8 @@ export interface MapSpec {
   anchors: Record<string, Anchor>;
   bundles: Record<string, BundleOverride>;
   customFamilies: Record<string, CustomFamilyInput>;
+  themeCss: string | null;
+  cssClasses: string[];
   zones: Zone[];
   stations: Record<string, Station>;
   threads: Thread[];
@@ -201,10 +219,12 @@ export interface LabelLayout {
   transform: string;
   lineHeight: number;
   obb: OrientedBoxData;
-  style: "halo" | "pill" | "split_pill";
+  style: "normal" | "pill" | "split_pill";
   pillRect: [number, number, number, number] | null;
   badgeText: string | null;
   splitBadgeW: number;
+  countText?: string | null;
+  countCapW?: number;
 }
 
 export interface StationLayout {
@@ -217,9 +237,9 @@ export interface StationLayout {
   label: LabelLayout | null;
   badgePos: BadgePos;
   missingBadgeCenter: Point | null;
-  infoPillCenter: Point | null;
-  infoPillIcon: string | null;
-  infoPillTone: string | null;
+  indicatorCenter: Point | null;
+  indicatorIcon: string | null;
+  indicatorTone: string | null;
 }
 
 export interface ChevronLayout {
@@ -237,6 +257,8 @@ export interface BundleLabelLayout {
   state: VisualState;
   count: number;
   label: LabelLayout;
+  cssClasses: string[];
+  htmlId: string | null;
 }
 
 export interface ThreadLayout {
@@ -258,6 +280,8 @@ export interface ZoneLayout {
   bounds: [number, number, number, number] | null;
   label: LabelLayout | null;
   edgeMap?: Record<string, [Point, Point]> | null;
+  cssClasses: string[];
+  htmlId: string | null;
 }
 
 export interface ComputedLayout {
@@ -303,6 +327,7 @@ export interface RenderOptions {
   layout?: ComputedLayout;
   icons?: Record<string, string>;
   focus?: FocusFilter;
+  svgId?: string;
 }
 
 export interface TokenOverrides {
@@ -310,7 +335,7 @@ export interface TokenOverrides {
   grid?: Partial<GridSpec>;
   surfaces?: Record<string, Partial<SurfacePalette>>;
   styles?: Record<string, Partial<LineStyle>>;
-  families?: Record<string, Partial<LinkFamily> & { light?: string; dark?: string }>;
+  families?: Record<string, Partial<LinkFamily> & { types?: string[]; light?: string; dark?: string }>;
   nodeTypes?: Record<string, Partial<NodeTypeSpec>>;
   node_types?: Record<string, Partial<NodeTypeSpec>>;
   nodeStyles?: Record<string, Partial<NodeStyleSpec>>;

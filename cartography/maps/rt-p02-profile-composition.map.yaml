@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p02-profile-composition
 title: "RT-P02: Profile Composition"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   resource:
     at: [0, 4]

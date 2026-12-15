@@ -20,6 +20,10 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 1800,
     rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        mermaidDemo: path.resolve(__dirname, "mermaid-demo.html"),
+      },
       output: {
         manualChunks: {
           mermaid: ["mermaid"],

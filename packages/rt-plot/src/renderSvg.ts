@@ -22,7 +22,74 @@ function escapeXml(str: string): string {
     .replaceAll("'", "&#x27;");
 }
 
-export function renderThemeCss(tokens: Tokens, theme: ThemeMode, textScale = 1.0): string {
+export function sanitizeSvgId(raw: string): string {
+  let cleaned = raw.trim().replace(/[^A-Za-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!cleaned) return "rt-plot-map";
+  if (!/^[A-Za-z_]/.test(cleaned)) cleaned = `rt-${cleaned}`;
+  return cleaned;
+}
+
+function scopeSelectorList(selText: string, prefix: string): string {
+  const parts: string[] = [];
+  for (const rawSel of selText.split(",")) {
+    const sel = rawSel.trim();
+    if (!sel) continue;
+    if (sel.startsWith(prefix)) {
+      parts.push(sel);
+    } else if (sel === "svg" || sel.startsWith("svg.") || sel.startsWith("svg#") || sel.startsWith("svg[") || sel.startsWith("svg:")) {
+      parts.push(prefix + sel.slice(3));
+    } else if (sel.startsWith(":root")) {
+      parts.push(prefix + sel.slice(5));
+    } else {
+      parts.push(`${prefix} ${sel}`);
+    }
+  }
+  return parts.join(", ");
+}
+
+export function scopeCss(cssText: string, scopeId: string): string {
+  const prefix = `#${scopeId}`;
+  const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: string[] = [];
+  let i = 0;
+  const n = cleaned.length;
+  while (i < n) {
+    while (i < n && /\s/.test(cleaned[i]!)) i++;
+    if (i >= n) break;
+    const braceIdx = cleaned.indexOf("{", i);
+    if (braceIdx < 0) break;
+    const header = cleaned.slice(i, braceIdx).trim();
+    let depth = 1;
+    let j = braceIdx + 1;
+    while (j < n && depth > 0) {
+      if (cleaned[j] === "{") depth++;
+      else if (cleaned[j] === "}") depth--;
+      j++;
+    }
+    const body = cleaned.slice(braceIdx + 1, j - 1);
+    if (header.startsWith("@")) {
+      const low = header.toLowerCase();
+      if (low.startsWith("@keyframes") || low.startsWith("@font-face") || low.startsWith("@property")) {
+        out.push(`${header} {${body}}`);
+      } else {
+        out.push(`${header} {\n  ${scopeCss(body, scopeId)}\n}`);
+      }
+    } else {
+      const scopedHdr = scopeSelectorList(header, prefix);
+      if (scopedHdr) out.push(`${scopedHdr} {${body}}`);
+    }
+    i = j;
+  }
+  return out.join("\n  ");
+}
+
+export function renderThemeCss(
+  tokens: Tokens,
+  theme: ThemeMode,
+  textScale = 1.0,
+  scopeId?: string | null,
+  themeCss?: string | null,
+): string {
   const surf = tokens.surfaces[theme]!;
   const deprecatedCol = familyColor(tokens.families.deprecated!, theme);
   const monoFont = "'JetBrains Mono', 'Liberation Mono', ui-monospace, monospace";
@@ -37,36 +104,82 @@ export function renderThemeCss(tokens: Tokens, theme: ThemeMode, textScale = 1.0
   const pillFs = fmt(10.0 * textScale);
   const splitFs = fmt(9.5 * textScale);
 
+  const p = scopeId ? `#${scopeId} ` : "";
+
   const lines = [
-    `.canvas-bg { fill: ${surf.bg}; }`,
-    `.mesh-line { fill: none; stroke: ${surf.meshStroke}; stroke-opacity: ${surf.meshOpacity}; stroke-linecap: round; stroke-linejoin: round; }`,
-    `.mesh-pin { fill: ${surf.meshStroke}; fill-opacity: ${surf.meshPinOpacity}; }`,
-    `.zone-box { fill: ${surf.zoneFill}; stroke: ${surf.zoneFill}; stroke-opacity: ${surf.zoneBorderOpacity}; stroke-dasharray: 5 4; stroke-width: 1.15; stroke-linejoin: round; }`,
-    `.zone-tag-halo { font-family: ${sansFont}; font-size: ${zoneFs}px; font-weight: 700; letter-spacing: 0.08em; fill: none; stroke: ${surf.halo}; stroke-width: ${zoneHalo}px; stroke-opacity: 0.72; stroke-linejoin: round; stroke-linecap: round; }`,
-    `.zone-tag { font-family: ${sansFont}; font-size: ${zoneFs}px; font-weight: 700; letter-spacing: 0.08em; fill: ${surf.muted}; }`,
-    `.node-hex { fill: ${surf.nodeFill}; stroke: ${surf.nodeRim}; stroke-width: 2.1; stroke-linejoin: round; }`,
-    `.node-hex-deprecated { fill: ${surf.nodeFill}; stroke: ${deprecatedCol}; stroke-width: 2.1; stroke-dasharray: 4 3; stroke-linejoin: round; }`,
-    `.node-hex-missing { fill: ${surf.nodeFill}; stroke: ${surf.missingRim}; stroke-width: 1.85; stroke-dasharray: 4 3; stroke-linejoin: round; }`,
-    `.missing-q-bg { fill: ${surf.missingRim}; }`,
-    `.missing-q-text { font-family: ${sansFont}; font-size: 8.5px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
-    `.hub-ring { fill: none; stroke: ${surf.nodeRim}; stroke-width: 1.1; stroke-opacity: 0.65; stroke-linejoin: round; }`,
-    `.hub-pin { fill: ${surf.nodeRim}; fill-opacity: 0.75; }`,
-    `.icon-stroke { fill: none; stroke: ${surf.nodeRim}; stroke-linecap: round; stroke-linejoin: round; }`,
-    `.icon-fill { fill: ${surf.nodeRim}; }`,
-    `.uri-label-halo { font-family: ${monoFont}; font-size: ${uriFs}px; font-weight: 600; fill: none; stroke: ${surf.halo}; stroke-width: ${uriHalo}px; stroke-linejoin: round; stroke-linecap: round; }`,
-    `.uri-label { font-family: ${monoFont}; font-size: ${uriFs}px; font-weight: 600; fill: ${surf.ink}; }`,
-    `.rel-label-halo { font-family: ${monoFont}; font-size: ${relFs}px; font-weight: 700; fill: none; stroke: ${surf.halo}; stroke-width: ${relHalo}px; stroke-linejoin: round; stroke-linecap: round; }`,
-    `.rel-label { font-family: ${monoFont}; font-size: ${relFs}px; font-weight: 700; }`,
-    `.pill-label-text { font-family: ${monoFont}; font-size: ${pillFs}px; font-weight: 700; }`,
-    `.station-pill-rect { fill: ${surf.pillBg}; stroke: ${surf.ink}; stroke-width: 1.25; stroke-linejoin: round; }`,
-    `.zone-split-badge-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 700; letter-spacing: 0.04em; fill: ${surf.nodeFill}; text-anchor: middle; }`,
-    `.zone-split-label-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 600; text-anchor: middle; }`,
-    `.node-badge-bg { fill: ${surf.ink}; }`,
-    `.node-badge-text { font-family: ${monoFont}; font-size: 9px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
-    `.legend-title { font-family: ${sansFont}; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; fill: ${surf.ink}; }`,
-    `.legend-text { font-family: ${sansFont}; font-size: 11px; font-weight: 600; fill: ${surf.ink}; }`,
-    `.legend-sub { font-family: ${monoFont}; font-size: 9.5px; fill: ${surf.muted}; }`,
+    `${p}.canvas-bg { fill: ${surf.bg}; }`,
+    `${p}.mesh-line { fill: none; stroke: ${surf.meshStroke}; stroke-opacity: ${surf.meshOpacity}; stroke-linecap: round; stroke-linejoin: round; }`,
+    `${p}.mesh-pin { fill: ${surf.meshStroke}; fill-opacity: ${surf.meshPinOpacity}; }`,
+    `${p}.zone-box { fill: ${surf.zoneFill}; stroke: ${surf.zoneFill}; stroke-opacity: ${surf.zoneBorderOpacity}; stroke-dasharray: 5 4; stroke-width: 1.15; stroke-linejoin: round; }`,
+    `${p}.zone-box-tinted { stroke-opacity: 0.72; stroke-width: 1.35; stroke-linejoin: round; }`,
   ];
+  surf.zoneOpacities.forEach((op, sIdx) => {
+    lines.push(`${p}.zone-box.zone-shade-${sIdx} { fill-opacity: ${fmt(op)}; }`);
+  });
+  surf.zoneTintOpacities.forEach((op, sIdx) => {
+    lines.push(`${p}.zone-box-tinted.zone-shade-${sIdx} { fill-opacity: ${fmt(op)}; }`);
+  });
+
+  lines.push(
+    `${p}.zone-tag-halo { font-family: ${sansFont}; font-size: ${zoneFs}px; font-weight: 700; letter-spacing: 0.08em; fill: none; stroke: ${surf.halo}; stroke-width: ${zoneHalo}px; stroke-opacity: 0.72; stroke-linejoin: round; stroke-linecap: round; }`,
+    `${p}.zone-tag { font-family: ${sansFont}; font-size: ${zoneFs}px; font-weight: 700; letter-spacing: 0.08em; fill: ${surf.muted}; }`,
+    `${p}.thread-path { fill: none; stroke-linecap: round; stroke-linejoin: round; }`,
+    `${p}.thread-chevron-halo { fill: ${surf.halo}; stroke: ${surf.halo}; stroke-width: 2.2; stroke-linejoin: round; }`,
+    `${p}.thread-dock { stroke: ${surf.halo}; stroke-width: 1.0; }`,
+    `${p}.node-hex { fill: ${surf.nodeFill}; stroke: ${surf.nodeRim}; stroke-width: 2.1; stroke-linejoin: round; }`,
+    `${p}.node-hex-deprecated { fill: ${surf.nodeFill}; stroke: ${deprecatedCol}; stroke-width: 2.1; stroke-dasharray: 4 3; stroke-linejoin: round; }`,
+    `${p}.node-hex-missing { fill: ${surf.nodeFill}; stroke: ${surf.missingRim}; stroke-width: 1.85; stroke-dasharray: 4 3; stroke-linejoin: round; }`,
+    `${p}.missing-q-bg { fill: ${surf.missingRim}; }`,
+    `${p}.missing-q-text { font-family: ${sansFont}; font-size: 8.5px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.indicator-text { font-family: ${sansFont}; font-size: 8.5px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.hub-ring { fill: none; stroke: ${surf.nodeRim}; stroke-width: 1.1; stroke-opacity: 0.65; stroke-linejoin: round; }`,
+    `${p}.hub-pin { fill: ${surf.nodeRim}; fill-opacity: 0.75; }`,
+    `${p}.icon-stroke { fill: none; stroke: ${surf.nodeRim}; stroke-linecap: round; stroke-linejoin: round; }`,
+    `${p}.icon-fill { fill: ${surf.nodeRim}; }`,
+    `${p}.uri-label-halo { font-family: ${monoFont}; font-size: ${uriFs}px; font-weight: 600; fill: none; stroke: ${surf.halo}; stroke-width: ${uriHalo}px; stroke-linejoin: round; stroke-linecap: round; }`,
+    `${p}.uri-label { font-family: ${monoFont}; font-size: ${uriFs}px; font-weight: 600; fill: ${surf.ink}; }`,
+    `${p}.rel-label-halo { font-family: ${monoFont}; font-size: ${relFs}px; font-weight: 700; fill: none; stroke: ${surf.halo}; stroke-width: ${relHalo}px; stroke-linejoin: round; stroke-linecap: round; }`,
+    `${p}.rel-label { font-family: ${monoFont}; font-size: ${relFs}px; font-weight: 700; }`,
+    `${p}.pill-bg { fill: ${surf.pillBg}; stroke-width: ${fmt(surf.pillBorderWidth)}; stroke-linejoin: round; }`,
+    `${p}.pill-border { fill: none; stroke-width: ${fmt(surf.pillBorderWidth)}; stroke-linejoin: round; }`,
+    `${p}.pill-label-text { font-family: ${monoFont}; font-size: ${pillFs}px; font-weight: 700; }`,
+    `${p}.pill-count-text { font-family: ${sansFont}; font-size: ${pillFs}px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.station-pill-rect { fill: ${surf.pillBg}; stroke: ${surf.ink}; stroke-width: 1.25; stroke-linejoin: round; }`,
+    `${p}.zone-split-bg { fill: ${surf.pillBg}; }`,
+    `${p}.zone-split-badge-bg { fill: ${surf.ink}; }`,
+    `${p}.zone-split-border { fill: none; stroke: ${surf.ink}; stroke-width: 1.25; }`,
+    `${p}.zone-split-badge-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 700; letter-spacing: 0.04em; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.zone-split-label-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 600; fill: ${surf.ink}; text-anchor: middle; }`,
+    `${p}.node-badge-bg { fill: ${surf.ink}; }`,
+    `${p}.node-badge-text { font-family: ${monoFont}; font-size: 9px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.legend-title { font-family: ${sansFont}; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; fill: ${surf.ink}; }`,
+    `${p}.legend-text { font-family: ${sansFont}; font-size: 11px; font-weight: 600; fill: ${surf.ink}; }`,
+    `${p}.legend-sub { font-family: ${monoFont}; font-size: 9.5px; fill: ${surf.muted}; }`,
+  );
+
+  for (const [famKey, fam] of Object.entries(tokens.families)) {
+    const fHex = familyColor(fam, theme);
+    const fc = `${p}.family-${famKey}`;
+    lines.push(
+      `${fc} .thread-path { stroke: ${fHex}; }`,
+      `${fc} .thread-chevron { fill: ${fHex}; }`,
+      `${fc} .thread-dock { fill: ${fHex}; }`,
+      `${fc} .pill-bg, ${fc} .pill-border { stroke: ${fHex}; }`,
+      `${fc} .pill-label-text { fill: ${fHex}; }`,
+      `${fc} .pill-count-cap { fill: ${fHex}; }`,
+      `${fc} .rel-label { fill: ${fHex}; }`,
+      `${fc} .zone-box-tinted { fill: ${fHex}; stroke: ${fHex}; }`,
+      `${fc} .zone-split-badge-bg { fill: ${fHex}; }`,
+      `${fc} .zone-split-border { stroke: ${fHex}; }`,
+      `${fc} .zone-split-label-text { fill: ${fHex}; }`,
+    );
+  }
+
+  if (themeCss && themeCss.trim()) {
+    const scopedCustom = scopeId ? scopeCss(themeCss, scopeId) : themeCss.trim();
+    if (scopedCustom) lines.push(scopedCustom);
+  }
+
   return lines.join("\n  ");
 }
 
@@ -128,17 +241,25 @@ export function renderChevron(
   cx: number,
   cy: number,
   angleDeg: number,
-  colorHex: string,
+  colorHex: string | null,
   haloHex: string,
   scale: number,
   opacity = 1.0,
 ): string {
   const d = "M -4.2 -3.3 L 3.4 0 L -4.2 3.3 L -1.8 0 Z";
   const opAttr = opacity < 0.999 ? ` opacity="${fmt(opacity)}"` : "";
+  if (colorHex) {
+    return (
+      `<g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(angleDeg)}) scale(${fmt(scale)})">` +
+      `<path d="${d}" fill="${haloHex}" stroke="${haloHex}" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<path d="${d}" fill="${colorHex}"${opAttr}/>` +
+      "</g>"
+    );
+  }
   return (
     `<g transform="translate(${fmt(cx)}, ${fmt(cy)}) rotate(${fmt(angleDeg)}) scale(${fmt(scale)})">` +
-    `<path d="${d}" fill="${haloHex}" stroke="${haloHex}" stroke-width="2.2" stroke-linejoin="round"/>` +
-    `<path d="${d}" fill="${colorHex}"${opAttr}/>` +
+    `<path class="thread-chevron-halo" d="${d}"/>` +
+    `<path class="thread-chevron" d="${d}"${opAttr}/>` +
     "</g>"
   );
 }
@@ -266,34 +387,66 @@ function resolveFocusSets(layout: ComputedLayout, focus?: FocusFilter): FocusSet
   };
 }
 
+function joinClasses(base: string[], extra: string[]): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const c of [...base, ...extra]) {
+    if (c && !seen.has(c)) {
+      seen.add(c);
+      out.push(c);
+    }
+  }
+  return out.join(" ");
+}
+
 function renderEdgePill(
   lbl: LabelLayout,
-  famHex: string,
-  surfPillBg: string,
+  rootId: string,
+  pillIdx: number,
+  textScale: number,
   borderW: number,
   dasharray: string | null,
   opacity: number,
+  clsStr: string,
   extraAttrs = "",
 ): string {
   const [rx, ry, rw, rh] = lbl.pillRect!;
+  const cx = rx + 0.5 * rw;
+  const cy = ry + 0.5 * rh;
   const dashAttr = dasharray ? ` stroke-dasharray="${dasharray}"` : "";
   const opAttr = opacity < 0.999 ? ` opacity="${fmt(opacity)}"` : "";
-  const textSvg = renderMultilines(
-    lbl.text,
-    lbl.x,
-    lbl.y,
-    "pill-label-text",
-    lbl.anchor,
-    famHex,
-    lbl.transform,
-    lbl.lineHeight,
-  );
+  const rotOpen =
+    Math.abs(lbl.angleDeg) > 0.5 ? `<g transform="rotate(${fmt(lbl.angleDeg)}, ${fmt(cx)}, ${fmt(cy)})">` : "";
+  const rotClose = rotOpen ? "</g>" : "";
+
+  if (lbl.countText != null && (lbl.countCapW ?? 0) > 0.0) {
+    const capW = lbl.countCapW!;
+    const textW = rw - capW;
+    const textCx = rx + 0.5 * textW;
+    const capX = rx + textW;
+    const capCx = capX + 0.5 * capW;
+    const clipId = `bundle-count-clip-${rootId}-${pillIdx}`;
+    const textSvg = renderMultilines(lbl.text, textCx, cy, "pill-label-text", "middle", "", "", lbl.lineHeight);
+    return (
+      `<g class="${escapeXml(clsStr)}"${extraAttrs}${opAttr}>${rotOpen}` +
+      `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}"/></clipPath>` +
+      `<rect class="pill-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}" stroke="none"/>` +
+      `<g clip-path="url(#${clipId})"><rect class="pill-count-cap" x="${fmt(capX)}" y="${fmt(ry)}" width="${fmt(capW)}" height="${fmt(rh)}"/></g>` +
+      `<rect class="pill-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}" stroke-width="${fmt(borderW)}"${dashAttr}/>` +
+      textSvg +
+      `<text class="pill-count-text" x="${fmt(capCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(lbl.countText)}</text>` +
+      `${rotClose}</g>`
+    );
+  }
+
+  const padX = 7.0 * textScale;
+  const textX = lbl.anchor === "start" ? rx + padX : lbl.anchor === "end" ? rx + rw - padX : cx;
+  const textSvg = renderMultilines(lbl.text, textX, cy, "pill-label-text", lbl.anchor, "", "", lbl.lineHeight);
   return (
-    `<g${extraAttrs}${opAttr}>` +
-    `<rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" ` +
-    `rx="${fmt(0.5 * rh)}" fill="${surfPillBg}" stroke="${famHex}" ` +
-    `stroke-width="${fmt(borderW)}" stroke-linejoin="round"${dashAttr}/>` +
-    `${textSvg}</g>`
+    `<g class="${escapeXml(clsStr)}"${extraAttrs}${opAttr}>${rotOpen}` +
+    `<rect class="pill-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" ` +
+    `rx="${fmt(0.5 * rh)}" stroke-width="${fmt(borderW)}"${dashAttr}/>` +
+    `${textSvg}${rotClose}</g>`
   );
 }
 
@@ -304,6 +457,8 @@ function renderZonesLayer(
   focusSets: FocusSets,
 ): string {
   const surf = tokens.surfaces[theme]!;
+  const nMonoShades = surf.zoneOpacities.length;
+  const nTintShades = surf.zoneTintOpacities.length;
   const elems: string[] = [];
   for (const zl of layout.zones) {
     const zid = String(zl.spec.id ?? "");
@@ -312,30 +467,32 @@ function renderZonesLayer(
     const dimmed = zstate === "dimmed" || (focusSets.active && !focusSets.zones.has(zid));
     const opAttr = dimmed ? ` opacity="${fmt(surf.dimmedOpacity)}"` : "";
     const famAttr = zfam ? ` data-family="${escapeXml(zfam)}"` : "";
-    const gHead = `<g class="zone-group" data-zone-id="${escapeXml(zid)}"${famAttr} data-state="${escapeXml(zstate)}"${opAttr}>`;
+    const idAttr = zl.htmlId ? ` id="${escapeXml(zl.htmlId)}"` : "";
+
+    const baseCls = ["zone-group", `state-${zstate}`];
+    if (zfam && zfam in tokens.families) baseCls.push(`family-${zfam}`);
+    const clsStr = joinClasses(baseCls, zl.cssClasses);
+
+    const gHead = `<g${idAttr} class="${escapeXml(clsStr)}" data-zone-id="${escapeXml(zid)}"${famAttr} data-state="${escapeXml(zstate)}"${opAttr}>`;
 
     const shade = Number(zl.spec.shade ?? 0);
-    let styleAttr: string;
     let cls: string;
     if (zfam && zfam in tokens.families) {
-      const famHex = familyColor(tokens.families[zfam]!, theme);
-      const zop = surf.zoneTintOpacities[shade % surf.zoneTintOpacities.length]!;
-      styleAttr = `fill: ${famHex}; fill-opacity: ${zop}; stroke: ${famHex}; stroke-opacity: 0.72; stroke-width: 1.35; stroke-linejoin: round;`;
-      cls = "zone-box-tinted";
+      const sIdx = shade % nTintShades;
+      cls = `zone-box-tinted zone-shade-${sIdx}`;
     } else {
-      const zop = surf.zoneOpacities[shade % surf.zoneOpacities.length]!;
-      styleAttr = `fill-opacity: ${zop}`;
-      cls = "zone-box";
+      const sIdx = shade % nMonoShades;
+      cls = `zone-box zone-shade-${sIdx}`;
     }
 
     const inner: string[] = [];
     if (zl.shape === "poly") {
       const ptsStr = zl.points.map(([px, py]) => `${fmt(px)},${fmt(py)}`).join(" ");
-      inner.push(`<polygon class="${cls}" points="${ptsStr}" style="${styleAttr}"/>`);
+      inner.push(`<polygon class="${cls}" points="${ptsStr}"/>`);
     } else if (zl.bounds !== null) {
       const [zx, zy, zw, zh] = zl.bounds;
       inner.push(
-        `<rect class="${cls}" x="${fmt(zx)}" y="${fmt(zy)}" width="${fmt(zw)}" height="${fmt(zh)}" rx="14" style="${styleAttr}"/>`,
+        `<rect class="${cls}" x="${fmt(zx)}" y="${fmt(zy)}" width="${fmt(zw)}" height="${fmt(zh)}" rx="14"/>`,
       );
     }
     if (zl.label !== null && zl.label.style !== "split_pill") {
@@ -370,7 +527,6 @@ function renderThreadsLayer(
 
   for (const tl of layout.threads) {
     const th = tl.thread;
-    const famHex = familyColor(tokens.families[th.family]!, theme);
     const stCfg = tokens.styles[th.style]!;
     const sw = stCfg.strokeWidth;
     const dash = stCfg.dasharray ? ` stroke-dasharray="${stCfg.dasharray}"` : "";
@@ -380,27 +536,32 @@ function renderThreadsLayer(
     const dimmed = th.state === "dimmed" || (focusSets.active && !focusSets.threads.has(th.index));
     const gOp = dimmed ? ` opacity="${fmt(surf.dimmedOpacity)}"` : "";
     const bAttr = tl.bundleId ? ` data-bundle-id="${escapeXml(tl.bundleId)}"` : "";
+    const idAttr = th.htmlId ? ` id="${escapeXml(th.htmlId)}"` : "";
+    const clsStr = joinClasses(
+      ["thread-edge", `family-${th.family}`, `style-${th.style}`, `state-${th.state}`],
+      th.cssClasses,
+    );
     const gHead =
-      `<g class="thread-edge" data-edge-index="${th.index}" ` +
+      `<g${idAttr} class="${escapeXml(clsStr)}" data-edge-index="${th.index}" ` +
       `data-src="${escapeXml(th.src)}" data-tgt="${escapeXml(th.tgt)}" ` +
       `data-family="${escapeXml(th.family)}" data-style="${escapeXml(th.style)}" ` +
       `data-state="${escapeXml(th.state)}"${bAttr}${gOp}>`;
 
     const parts: string[] = [
-      `<path d="${tl.pathD}" fill="none" stroke="${famHex}" stroke-width="${fmt(sw)}" stroke-linecap="round" stroke-linejoin="round"${dash}${opAttr}/>`,
+      `<path class="thread-path" d="${tl.pathD}" stroke-width="${fmt(sw)}"${dash}${opAttr}/>`,
     ];
     for (const ch of tl.chevrons) {
-      parts.push(renderChevron(ch.cx, ch.cy, ch.angleDeg, famHex, haloHex, ch.scale, stCfg.opacity));
+      parts.push(renderChevron(ch.cx, ch.cy, ch.angleDeg, null, haloHex, ch.scale, stCfg.opacity));
     }
     parts.push(
-      `<circle cx="${fmt(tl.dockPt[0])}" cy="${fmt(tl.dockPt[1])}" r="${fmt(Math.max(2.1, sw * 0.92))}" fill="${famHex}"${fillOpAttr} stroke="${haloHex}" stroke-width="1.0"/>`,
+      `<circle class="thread-dock" cx="${fmt(tl.dockPt[0])}" cy="${fmt(tl.dockPt[1])}" r="${fmt(Math.max(2.1, sw * 0.92))}"${fillOpAttr}/>`,
     );
     groups.push(`${gHead}${parts.join("")}</g>`);
   }
   return groups.join("");
 }
 
-function resolveInfoPillColor(tone: string | null, tokens: Tokens, theme: ThemeMode): string {
+function resolveIndicatorColor(tone: string | null, tokens: Tokens, theme: ThemeMode): string {
   const surf = tokens.surfaces[theme]!;
   if (tone === "muted") return surf.missingRim;
   if (tone === "ink") return surf.ink;
@@ -411,35 +572,35 @@ function resolveInfoPillColor(tone: string | null, tokens: Tokens, theme: ThemeM
   return surf.ink;
 }
 
-function renderInfoPillGlyph(icon: string, mx: number, my: number, fgHex: string): string {
+function renderIndicatorGlyph(icon: string, mx: number, my: number, fgHex: string): string {
   const key = icon.trim().toLowerCase();
   if (key === "check" || key === "✓") {
     return (
       `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
-      `<path d="M -2.7 0.2 L -0.7 2.3 L 2.9 -2.1" fill="none" stroke="${fgHex}" ` +
+      `<path class="indicator-glyph-stroke" d="M -2.7 0.2 L -0.7 2.3 L 2.9 -2.1" fill="none" stroke="${fgHex}" ` +
       `stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>`
     );
   }
   if (key === "x" || key === "×" || key === "error") {
     return (
       `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
-      `<path d="M -2.2 -2.2 L 2.2 2.2 M 2.2 -2.2 L -2.2 2.2" fill="none" stroke="${fgHex}" ` +
+      `<path class="indicator-glyph-stroke" d="M -2.2 -2.2 L 2.2 2.2 M 2.2 -2.2 L -2.2 2.2" fill="none" stroke="${fgHex}" ` +
       `stroke-width="1.65" stroke-linecap="round"/></g>`
     );
   }
   if (key === "lock") {
     return (
       `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
-      `<path d="M -1.8 -0.4 V -1.7 A 1.8 1.8 0 0 1 1.8 -1.7 V -0.4" fill="none" stroke="${fgHex}" ` +
+      `<path class="indicator-glyph-stroke" d="M -1.8 -0.4 V -1.7 A 1.8 1.8 0 0 1 1.8 -1.7 V -0.4" fill="none" stroke="${fgHex}" ` +
       `stroke-width="1.25" stroke-linecap="round"/>` +
-      `<rect x="-2.6" y="-0.4" width="5.2" height="3.8" rx="0.9" fill="${fgHex}"/></g>`
+      `<rect class="indicator-glyph-fill" x="-2.6" y="-0.4" width="5.2" height="3.8" rx="0.9" fill="${fgHex}"/></g>`
     );
   }
   if (key === "clock") {
     return (
       `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
-      `<circle cx="0" cy="0" r="3.2" fill="none" stroke="${fgHex}" stroke-width="1.2"/>` +
-      `<path d="M 0 -1.8 V 0.2 L 1.4 1.1" fill="none" stroke="${fgHex}" ` +
+      `<circle class="indicator-glyph-stroke" cx="0" cy="0" r="3.2" fill="none" stroke="${fgHex}" stroke-width="1.2"/>` +
+      `<path class="indicator-glyph-stroke" d="M 0 -1.8 V 0.2 L 1.4 1.1" fill="none" stroke="${fgHex}" ` +
       `stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
     );
   }
@@ -452,7 +613,7 @@ function renderInfoPillGlyph(icon: string, mx: number, my: number, fgHex: string
 
   const fsAttr = disp.length >= 2 ? ' style="font-size: 7.2px;"' : "";
   return (
-    `<text class="missing-q-text" x="${fmt(mx)}" y="${fmt(my)}" ` +
+    `<text class="indicator-text" x="${fmt(mx)}" y="${fmt(my)}" ` +
     `dominant-baseline="central"${fsAttr}>${escapeXml(disp)}</text>`
   );
 }
@@ -506,21 +667,23 @@ function renderStationsLayer(
       const [rx, ry, bw, bh] = sl.badgeRect;
       const bx = rx + 0.5 * bw;
       const by = ry + 0.5 * bh;
-      const rad = sl.badgePos === "top" ? 4.0 : 7.0;
+      const rad = sl.badgePos === "N" || sl.badgePos === "S" ? 4.0 : 7.0;
       parts.push(
         `<rect class="node-badge-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(bh)}" rx="${fmt(rad)}"/>` +
           `<text class="node-badge-text" x="${fmt(bx)}" y="${fmt(by)}" dominant-baseline="central">${escapeXml(st.badge)}</text>`,
       );
     }
 
-    if (sl.infoPillCenter !== null && sl.infoPillIcon !== null) {
-      const [mx, my] = sl.infoPillCenter;
-      const bgHex = resolveInfoPillColor(sl.infoPillTone, tokens, theme);
-      const glyph = renderInfoPillGlyph(sl.infoPillIcon, mx, my, surf.nodeFill);
+    if (sl.indicatorCenter !== null && sl.indicatorIcon !== null) {
+      const [mx, my] = sl.indicatorCenter;
+      const bgHex = resolveIndicatorColor(sl.indicatorTone, tokens, theme);
+      const glyph = renderIndicatorGlyph(sl.indicatorIcon, mx, my, surf.nodeFill);
+      const indPos = st.indicator && typeof st.indicator === "object" ? st.indicator.pos : "NE";
+      const toneCls = sl.indicatorTone ? ` indicator-tone-${sl.indicatorTone}` : "";
       parts.push(
-        `<g class="station-info-pill" data-icon="${escapeXml(sl.infoPillIcon)}" ` +
-          `data-tone="${escapeXml(sl.infoPillTone ?? "")}">` +
-          `<circle cx="${fmt(mx)}" cy="${fmt(my)}" r="6.5" fill="${bgHex}"/>` +
+        `<g class="station-indicator${escapeXml(toneCls)}" data-icon="${escapeXml(sl.indicatorIcon)}" ` +
+          `data-tone="${escapeXml(sl.indicatorTone ?? "")}" data-pos="${escapeXml(indPos)}">` +
+          `<circle class="indicator-bg" cx="${fmt(mx)}" cy="${fmt(my)}" r="6.5" fill="${bgHex}"/>` +
           `${glyph}</g>`,
       );
     } else if (st.style === "missing" && sl.missingBadgeCenter !== null) {
@@ -531,8 +694,13 @@ function renderStationsLayer(
       );
     }
 
+    const idAttr = st.htmlId ? ` id="${escapeXml(st.htmlId)}"` : "";
+    const clsStr = joinClasses(
+      ["station-node", `node-type-${st.nodeType}`, `node-style-${st.style}`, `state-${st.state}`],
+      st.cssClasses,
+    );
     elems.push(
-      `<g class="station-node" data-station-id="${escapeXml(st.id)}" ` +
+      `<g${idAttr} class="${escapeXml(clsStr)}" data-station-id="${escapeXml(st.id)}" ` +
         `data-node-type="${escapeXml(st.nodeType)}" data-style="${escapeXml(st.style)}" ` +
         `data-state="${escapeXml(st.state)}"${gOp}>` +
         parts.join("") +
@@ -546,74 +714,115 @@ function renderLabelsLayer(
   layout: ComputedLayout,
   tokens: Tokens,
   theme: ThemeMode,
+  rootId: string,
   focusSets: FocusSets,
 ): string {
   const surf = tokens.surfaces[theme]!;
+  let pillSeq = 0;
   const edgeLabels: string[] = [];
 
   for (const tl of layout.threads) {
     if (tl.label === null) continue;
     const th = tl.thread;
-    const famHex = familyColor(tokens.families[th.family]!, theme);
     const stCfg = tokens.styles[th.style]!;
     const dimmed = th.state === "dimmed" || (focusSets.active && !focusSets.threads.has(th.index));
     const effOp = dimmed ? surf.dimmedOpacity : stCfg.labelOpacity;
 
     if (tl.label.style === "pill" && tl.label.pillRect !== null) {
+      const clsStr = joinClasses(
+        ["edge-label-pill", `family-${th.family}`, `style-${th.style}`, `state-${th.state}`],
+        th.cssClasses,
+      );
       const attrs =
-        ` class="edge-label-pill" data-edge-index="${th.index}" ` +
+        ` data-edge-index="${th.index}" ` +
         `data-src="${escapeXml(th.src)}" data-tgt="${escapeXml(th.tgt)}" ` +
         `data-family="${escapeXml(th.family)}" data-state="${escapeXml(th.state)}"`;
       edgeLabels.push(
-        renderEdgePill(tl.label, famHex, surf.pillBg, surf.pillBorderWidth, stCfg.dasharray, effOp, attrs),
+        renderEdgePill(
+          tl.label,
+          rootId,
+          pillSeq++,
+          layout.textScale,
+          surf.pillBorderWidth,
+          stCfg.dasharray,
+          effOp,
+          clsStr,
+          attrs,
+        ),
       );
     } else {
+      const clsStr = joinClasses(
+        ["edge-label-group", `family-${th.family}`, `style-${th.style}`, `state-${th.state}`],
+        th.cssClasses,
+      );
       edgeLabels.push(
-        renderMultilines(
-          tl.label.text,
-          tl.label.x,
-          tl.label.y,
-          "rel-label",
-          tl.label.anchor,
-          famHex,
-          tl.label.transform,
-          tl.label.lineHeight,
-          "rel-label-halo",
-          effOp,
-        ),
+        `<g class="${escapeXml(clsStr)}" data-edge-index="${th.index}" data-family="${escapeXml(th.family)}">` +
+          renderMultilines(
+            tl.label.text,
+            tl.label.x,
+            tl.label.y,
+            "rel-label",
+            tl.label.anchor,
+            "",
+            tl.label.transform,
+            tl.label.lineHeight,
+            "rel-label-halo",
+            effOp,
+          ) +
+          "</g>",
       );
     }
   }
 
   const bundleLabelsSvg: string[] = [];
   for (const bl of layout.bundleLabels) {
-    const famHex = familyColor(tokens.families[bl.family]!, theme);
     const stCfg = tokens.styles[bl.style]!;
     const dimmed = bl.state === "dimmed" || (focusSets.active && !focusSets.bundles.has(bl.id));
     const effOp = dimmed ? surf.dimmedOpacity : stCfg.labelOpacity;
+    const idAttr = bl.htmlId ? ` id="${escapeXml(bl.htmlId)}"` : "";
 
     if (bl.label.style === "pill" && bl.label.pillRect !== null) {
+      const clsStr = joinClasses(
+        ["bundle-label-pill", `family-${bl.family}`, `style-${bl.style}`, `state-${bl.state}`],
+        bl.cssClasses,
+      );
       const attrs =
-        ` class="bundle-label-pill" data-bundle-id="${escapeXml(bl.id)}" ` +
+        `${idAttr} data-bundle-id="${escapeXml(bl.id)}" ` +
         `data-count="${bl.count}" data-family="${escapeXml(bl.family)}" ` +
         `data-state="${escapeXml(bl.state)}"`;
       bundleLabelsSvg.push(
-        renderEdgePill(bl.label, famHex, surf.pillBg, surf.pillBorderWidth, stCfg.dasharray, effOp, attrs),
+        renderEdgePill(
+          bl.label,
+          rootId,
+          pillSeq++,
+          layout.textScale,
+          surf.pillBorderWidth,
+          stCfg.dasharray,
+          effOp,
+          clsStr,
+          attrs,
+        ),
       );
     } else {
+      const clsStr = joinClasses(
+        ["bundle-label-group", `family-${bl.family}`, `style-${bl.style}`, `state-${bl.state}`],
+        bl.cssClasses,
+      );
       bundleLabelsSvg.push(
-        renderMultilines(
-          bl.label.text,
-          bl.label.x,
-          bl.label.y,
-          "rel-label",
-          bl.label.anchor,
-          famHex,
-          bl.label.transform,
-          bl.label.lineHeight,
-          "rel-label-halo",
-          effOp,
-        ),
+        `<g${idAttr} class="${escapeXml(clsStr)}" data-bundle-id="${escapeXml(bl.id)}" data-count="${bl.count}" data-family="${escapeXml(bl.family)}">` +
+          renderMultilines(
+            bl.label.text,
+            bl.label.x,
+            bl.label.y,
+            "rel-label",
+            bl.label.anchor,
+            "",
+            bl.label.transform,
+            bl.label.lineHeight,
+            "rel-label-halo",
+            effOp,
+          ) +
+          "</g>",
       );
     }
   }
@@ -631,26 +840,30 @@ function renderLabelsLayer(
     if (sl.label.style === "pill" && sl.label.pillRect !== null) {
       const [rx, ry, rw, rh] = sl.label.pillRect;
       const opAttr = lblOp < 0.999 ? ` opacity="${fmt(lblOp)}"` : "";
+      const clsStr = joinClasses(["station-label-pill", `state-${st.state}`], st.cssClasses);
       nodeLabels.push(
-        `<g class="station-label-pill" data-station-id="${escapeXml(st.id)}"${opAttr}>` +
+        `<g class="${escapeXml(clsStr)}" data-station-id="${escapeXml(st.id)}"${opAttr}>` +
           `<rect class="station-pill-rect" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
           renderMultilines(sl.label.text, sl.label.x, sl.label.y, "uri-label", sl.label.anchor, "", "", sl.label.lineHeight) +
           "</g>",
       );
     } else {
+      const clsStr = joinClasses(["station-label-group", `state-${st.state}`], st.cssClasses);
       nodeLabels.push(
-        renderMultilines(
-          sl.label.text,
-          sl.label.x,
-          sl.label.y,
-          "uri-label",
-          sl.label.anchor,
-          "",
-          "",
-          sl.label.lineHeight,
-          "uri-label-halo",
-          lblOp,
-        ),
+        `<g class="${escapeXml(clsStr)}" data-station-id="${escapeXml(st.id)}">` +
+          renderMultilines(
+            sl.label.text,
+            sl.label.x,
+            sl.label.y,
+            "uri-label",
+            sl.label.anchor,
+            "",
+            "",
+            sl.label.lineHeight,
+            "uri-label-halo",
+            lblOp,
+          ) +
+          "</g>",
       );
     }
   }
@@ -663,24 +876,32 @@ function renderLabelsLayer(
     const zstate = String(zl.spec.state ?? "normal");
     const dimmed = zstate === "dimmed" || (focusSets.active && !focusSets.zones.has(zid));
     const opAttr = dimmed ? ` opacity="${fmt(surf.dimmedOpacity)}"` : "";
-    const accent = zfam && zfam in tokens.families ? familyColor(tokens.families[zfam]!, theme) : surf.ink;
+    const baseCls = ["zone-split-pill", `state-${zstate}`];
+    if (zfam && zfam in tokens.families) baseCls.push(`family-${zfam}`);
+    const clsStr = joinClasses(baseCls, zl.cssClasses);
+
     const [rx, ry, rw, rh] = zl.label.pillRect;
     const bw = zl.label.splitBadgeW;
-    const clipId = `zone-split-clip-${idx}`;
+    const clipId = `zone-split-clip-${rootId}-${idx}`;
     const badgeCx = rx + 0.5 * bw;
     const textCx = rx + bw + 0.5 * (rw - bw);
     const cy = ry + 0.5 * rh;
+    const rotOpen =
+      Math.abs(zl.label.angleDeg) > 0.5
+        ? `<g transform="rotate(${fmt(zl.label.angleDeg)}, ${fmt(zl.label.x)}, ${fmt(zl.label.y)})">`
+        : "";
+    const rotClose = rotOpen ? "</g>" : "";
     zoneSplitLabels.push(
-      `<g class="zone-split-pill" data-zone-id="${escapeXml(zid)}"${opAttr}>` +
+      `<g class="${escapeXml(clsStr)}" data-zone-id="${escapeXml(zid)}"${opAttr}>${rotOpen}` +
         `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/></clipPath>` +
-        `<rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5" fill="${surf.pillBg}"/>` +
-        `<g clip-path="url(#${clipId})"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(rh)}" fill="${accent}"/></g>` +
-        `<rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5" fill="none" stroke="${accent}" stroke-width="1.25"/>` +
+        `<rect class="zone-split-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+        `<g clip-path="url(#${clipId})"><rect class="zone-split-badge-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(rh)}"/></g>` +
+        `<rect class="zone-split-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
         `<text class="zone-split-badge-text" x="${fmt(badgeCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.badgeText ?? "")}</text>` +
         (zl.label.text
-          ? `<text class="zone-split-label-text" x="${fmt(textCx)}" y="${fmt(cy)}" fill="${accent}" dominant-baseline="central">${escapeXml(zl.label.text)}</text>`
+          ? `<text class="zone-split-label-text" x="${fmt(textCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.text)}</text>`
           : "") +
-        "</g>",
+        `${rotClose}</g>`,
     );
   });
 
@@ -695,7 +916,10 @@ export function renderMapSvg(spec: MapSpec, options: RenderOptions = {}): string
   const computed = options.layout ?? computeLayout(spec, effTokens);
   const focusSets = resolveFocusSets(computed, options.focus);
 
-  const css = renderThemeCss(effTokens, theme, computed.textScale);
+  const rootId = sanitizeSvgId(options.svgId ?? `rt-plot-${spec.id}-${theme}`);
+  const svgClasses = joinClasses(["rt-plot"], spec.cssClasses);
+
+  const css = renderThemeCss(effTokens, theme, computed.textScale, rootId, spec.themeCss);
   const zonesSvg = renderZonesLayer(computed, effTokens, theme, focusSets);
   const [meshD, meshPins] = buildBackdropMesh(
     computed.width,
@@ -706,38 +930,40 @@ export function renderMapSvg(spec: MapSpec, options: RenderOptions = {}): string
   );
   const threadsSvg = renderThreadsLayer(computed, effTokens, theme, focusSets);
   const stationsSvg = renderStationsLayer(computed, effTokens, theme, effIcons, focusSets);
-  const labelsSvg = renderLabelsLayer(computed, effTokens, theme, focusSets);
+  const labelsSvg = renderLabelsLayer(computed, effTokens, theme, rootId, focusSets);
 
   const w = computed.width;
   const h = computed.height;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">
+  const vignetteId = `mesh-vignette-${rootId}`;
+  const maskId = `mesh-fade-mask-${rootId}`;
+  return `<svg id="${escapeXml(rootId)}" class="${escapeXml(svgClasses)}" data-map-id="${escapeXml(spec.id)}" data-theme="${escapeXml(theme)}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">
   <style>
   ${css}
   </style>
   <defs>
-    <radialGradient id="mesh-vignette" cx="50%" cy="50%" r="65%">
+    <radialGradient id="${vignetteId}" cx="50%" cy="50%" r="65%">
       <stop offset="55%" stop-color="#ffffff"/>
       <stop offset="100%" stop-color="#282828"/>
     </radialGradient>
-    <mask id="mesh-fade-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}">
-      <rect x="0" y="0" width="${w}" height="${h}" fill="url(#mesh-vignette)"/>
+    <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}">
+      <rect x="0" y="0" width="${w}" height="${h}" fill="url(#${vignetteId})"/>
     </mask>
   </defs>
   <rect class="canvas-bg" x="0" y="0" width="${w}" height="${h}" rx="10"/>
-  <g id="layer-zones">
+  <g id="layer-zones-${rootId}" class="rt-layer rt-layer-zones" data-layer="zones">
     ${zonesSvg}
   </g>
-  <g id="layer-tullegrond" mask="url(#mesh-fade-mask)">
+  <g id="layer-tullegrond-${rootId}" class="rt-layer rt-layer-tullegrond" data-layer="tullegrond" mask="url(#${maskId})">
     <path class="mesh-line" stroke-width="0.7" d="${meshD}"/>
     <g>${meshPins}</g>
   </g>
-  <g id="layer-threads">
+  <g id="layer-threads-${rootId}" class="rt-layer rt-layer-threads" data-layer="threads">
     ${threadsSvg}
   </g>
-  <g id="layer-stations">
+  <g id="layer-stations-${rootId}" class="rt-layer rt-layer-stations" data-layer="stations">
     ${stationsSvg}
   </g>
-  <g id="layer-labels">
+  <g id="layer-labels-${rootId}" class="rt-layer rt-layer-labels" data-layer="labels">
     ${labelsSvg}
   </g>
 </svg>

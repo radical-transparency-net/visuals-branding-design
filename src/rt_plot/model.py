@@ -20,6 +20,43 @@ from rt_plot.lattice import (
 from rt_plot.tokens import Tokens, merge_tokens
 
 _ALIGN_TO_ANCHOR = {"left": "start", "center": "middle", "right": "end"}
+_LEGACY_BADGE_POS = {"CORNER": "NE", "TOP": "N"}
+_LEGACY_ZONE_POS = {"TL": "NW", "TR": "NE", "BL": "SW", "BR": "SE"}
+_OPPOSITE_DIR = {"N": "S", "S": "N", "E": "W", "W": "E", "NE": "SW", "SW": "NE", "NW": "SE", "SE": "NW"}
+
+
+def normalize_label_style(val: str) -> str:
+    """Normalize legacy `'halo'` label style alias to `'normal'`."""
+    s = val.strip().lower()
+    if s == "halo":
+        return "normal"
+    return s
+
+
+def _normalize_compass_pos(raw: Any, legacy_map: dict[str, str] | None = None) -> str:
+    s = str(raw).strip().upper()
+    if legacy_map and s in legacy_map:
+        return legacy_map[s]
+    return s
+
+
+def _parse_css_classes(raw: Any) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    tokens: list[str] = []
+    if isinstance(raw, str):
+        tokens.extend(raw.split())
+    elif isinstance(raw, (list, tuple)):
+        for item in raw:
+            if item is not None:
+                tokens.extend(str(item).split())
+    seen: set[str] = set()
+    out: list[str] = []
+    for tok in tokens:
+        if tok and tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+    return tuple(out)
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
@@ -57,7 +94,8 @@ class LayoutConfig:
         "38px",
         "38px",
     )
-    label_style: str = "halo"       # "halo" | "pill"
+    label_style: str = "pill"       # "normal" | "pill"
+    label_rotate: bool = True
     bundle_labels: str = "false"    # "false" | "auto"
 
 
@@ -80,18 +118,25 @@ class BundleOverride:
     at: float | None = None
     side: str | None = None
     offset: str | float | None = None
+    rotate: bool | None = None
     style: str | None = None
     count: int | bool | None = None
     dx: float = 0.0
     dy: float = 0.0
+    css_classes: tuple[str, ...] = ()
+    html_id: str | None = None
 
 
 @dataclass(frozen=True)
-class InfoPill:
-    """Top-right circular status/info icon pill on a station hex."""
+class Indicator:
+    """Compact circular status/info icon indicator on a station hex."""
 
     icon: str
     tone: str | None = None
+    pos: str = "NE"
+
+
+InfoPill = Indicator
 
 
 @dataclass(frozen=True)
@@ -105,15 +150,23 @@ class Station:
     style: str = "normal"  # "normal" | "hub" | "deprecated" | "missing"
     state: str = "normal"  # "normal" | "dimmed" | "highlighted"
     badge: str | None = None
-    badge_pos: str = "corner"  # "corner" | "top"
-    info_pill: InfoPill | bool | None = None  # None=auto(? on missing), False=hidden, InfoPill=explicit
+    badge_pos: str = "NE"  # N | NE | E | SE | S | SW | W | NW
+    badge_pos_explicit: bool = False
+    indicator: Indicator | bool | None = None  # None=auto(? on missing), False=hidden, Indicator=explicit
     label: str = ""
     label_pos: str | None = "N"
     label_offset_xy: tuple[str | float, str | float] | None = None
     label_nudge: tuple[str | float, str | float] = ("0px", "0px")
     label_anchor: str | None = None
-    label_style: str = "halo"  # "halo" | "pill"
+    label_style: str = "normal"  # "normal" | "pill"
     label_max_chars: int | None = None
+    css_classes: tuple[str, ...] = ()
+    html_id: str | None = None
+
+    @property
+    def info_pill(self) -> Indicator | bool | None:
+        """Legacy alias for `indicator`."""
+        return self.indicator
 
 
 @dataclass(frozen=True)
@@ -135,17 +188,19 @@ class Thread:
     label_seg: int | None = None
     label_at: float = 0.5
     label_side: str = "top"
-    label_offset: str | float = "12.5px"
+    label_offset: str | float = "0px"
     label_rotate: bool = True
     label_anchor: str | None = None
     label_dx: float = 0.0
     label_dy: float = 0.0
-    label_style: str = "halo"
+    label_style: str = "pill"
     label_bundle: str | None = "auto"
     label_count: int | bool | None = None
     first_anchor: str | None = None
     last_anchor: str | None = None
     raw_route: tuple[Any, ...] = ()
+    css_classes: tuple[str, ...] = ()
+    html_id: str | None = None
 
     @property
     def resolved_lane_end(self) -> float:
@@ -159,6 +214,8 @@ class Zone:
 
     id: str
     raw: dict[str, Any]
+    css_classes: tuple[str, ...] = ()
+    html_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -172,13 +229,15 @@ class MapSpec:
     anchors: dict[str, Anchor] = field(default_factory=dict)
     bundles: dict[str, BundleOverride] = field(default_factory=dict)
     custom_families: dict[str, dict[str, Any]] = field(default_factory=dict)
+    theme_css: str | None = None
+    css_classes: tuple[str, ...] = ()
     zones: tuple[Zone, ...] = ()
     stations: dict[str, Station] = field(default_factory=dict)
     threads: tuple[Thread, ...] = ()
 
 
 def effective_tokens(spec: MapSpec, base_tokens: Tokens) -> Tokens:
-    """Return `base_tokens` merged with any map-level `families` overrides."""
+    """Return `base_tokens` merged with any map-level `theme.families` overrides."""
     if not spec.custom_families:
         return base_tokens
     return merge_tokens(base_tokens, {"families": spec.custom_families})
@@ -199,8 +258,12 @@ def _parse_layout(raw: dict[str, Any]) -> LayoutConfig:
     else:
         margin = (m_raw, m_raw, m_raw, m_raw)
 
-    label_style = str(lay.get("label_style", "halo")).strip() or "halo"
-    bl_raw = lay.get("bundle_labels", "false")
+    lbl_cfg = lay.get("label") if isinstance(lay.get("label"), dict) else {}
+    raw_style = lbl_cfg.get("style", lay.get("label_style", "pill"))
+    label_style = normalize_label_style(str(raw_style or "pill"))
+    label_rotate = bool(lbl_cfg.get("rotate", True))
+
+    bl_raw = lbl_cfg.get("bundle", lay.get("bundle_labels", "false"))
     if bl_raw is True or str(bl_raw).strip().lower() == "auto":
         bundle_labels = "auto"
     else:
@@ -211,6 +274,7 @@ def _parse_layout(raw: dict[str, Any]) -> LayoutConfig:
         text_scale=text_scale,
         margin=margin,
         label_style=label_style,
+        label_rotate=label_rotate,
         bundle_labels=bundle_labels,
     )
 
@@ -240,25 +304,29 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
 
     badge_raw = nd.get("badge")
     badge: str | None = None
-    badge_pos = "corner"
+    badge_pos = "NE"
+    badge_pos_explicit = False
     if isinstance(badge_raw, dict):
         b_txt = badge_raw.get("text")
         badge = str(b_txt) if b_txt is not None else None
-        badge_pos = str(badge_raw.get("pos", "corner")).strip() or "corner"
+        if "pos" in badge_raw and badge_raw["pos"] is not None:
+            badge_pos = _normalize_compass_pos(badge_raw["pos"], _LEGACY_BADGE_POS) or "NE"
+            badge_pos_explicit = True
     elif badge_raw is not None:
         badge = str(badge_raw)
 
-    ip_raw = nd.get("info_pill")
-    info_pill: InfoPill | bool | None = None
-    if ip_raw is False:
-        info_pill = False
-    elif isinstance(ip_raw, dict):
-        icon_val = str(ip_raw.get("icon", "")).strip()
-        tone_raw = ip_raw.get("tone")
+    ind_raw = nd["indicator"] if "indicator" in nd else nd.get("info_pill")
+    indicator: Indicator | bool | None = None
+    if ind_raw is False:
+        indicator = False
+    elif isinstance(ind_raw, dict):
+        icon_val = str(ind_raw.get("icon", "")).strip()
+        tone_raw = ind_raw.get("tone")
         tone_val = str(tone_raw).strip() if tone_raw is not None and str(tone_raw).strip() else None
-        info_pill = InfoPill(icon=icon_val, tone=tone_val)
-    elif isinstance(ip_raw, str) and ip_raw.strip():
-        info_pill = InfoPill(icon=ip_raw.strip(), tone=None)
+        ind_pos = _normalize_compass_pos(ind_raw.get("pos", "NE")) if ind_raw.get("pos") is not None else "NE"
+        indicator = Indicator(icon=icon_val, tone=tone_val, pos=ind_pos or "NE")
+    elif isinstance(ind_raw, str) and ind_raw.strip():
+        indicator = Indicator(icon=ind_raw.strip(), tone=None, pos="NE")
 
     lbl_raw = nd.get("label")
     label = ""
@@ -266,7 +334,7 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
     label_offset_xy: tuple[str | float, str | float] | None = None
     label_nudge: tuple[str | float, str | float] = ("0px", "0px")
     label_anchor: str | None = None
-    label_style = "halo"
+    label_style = "normal"
     label_max_chars: int | None = None
 
     if isinstance(lbl_raw, str):
@@ -291,7 +359,7 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
                 raise ValueError(f"Station {nid!r} has invalid align {align!r}.")
             label_anchor = _ALIGN_TO_ANCHOR[align]
         if "style" in lbl_raw and lbl_raw["style"] is not None:
-            label_style = str(lbl_raw["style"]).strip()
+            label_style = normalize_label_style(str(lbl_raw["style"]))
         if "max_chars" in lbl_raw and lbl_raw["max_chars"] is not None:
             label_max_chars = int(lbl_raw["max_chars"])
 
@@ -304,7 +372,8 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
         state=state,
         badge=badge,
         badge_pos=badge_pos,
-        info_pill=info_pill,
+        badge_pos_explicit=badge_pos_explicit,
+        indicator=indicator,
         label=label,
         label_pos=label_pos,
         label_offset_xy=label_offset_xy,
@@ -312,6 +381,8 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
         label_anchor=label_anchor,
         label_style=label_style,
         label_max_chars=label_max_chars,
+        css_classes=_parse_css_classes(nd.get("class")),
+        html_id=str(nd["id"]).strip() if nd.get("id") else None,
     )
 
 
@@ -360,12 +431,10 @@ def _resolve_edge_semantics(
         default_style = "declared"
         default_label = 'rs:ln rel="*"' if sub == "ln" else f"rs:{sub}"
     elif ":" in s and "/" not in s:
-        # CURIE or namespaced predicate (e.g. prov:wasInformedBy)
         family = explicit_family or tokens.resolve_family(s)
         default_style = tokens.default_style(family)
         default_label = f"{s};\n{params}" if params else s
     else:
-        # Custom category/term when registered in tokens or explicit `family` is supplied
         if explicit_family is not None:
             family = explicit_family
         else:
@@ -408,13 +477,16 @@ def _unit(a: Point, b: Point) -> Point | None:
     return (dx / d, dy / d) if d > 1e-6 else None
 
 
+def _dir_key(u: Point) -> tuple[int, int]:
+    return (int(round(u[0] * 100)), int(round(u[1] * 100)))
+
+
 def _bundle_corridors(
     edge_records: list[dict[str, Any]],
     stations: dict[str, Station],
     eff_grid_r: float,
 ) -> None:
     """Assign automatic lanes to opposite pairs and shared collinear corridors."""
-    # 1. Opposite bidirectional pairs (A->B and B->A with matching reversed route)
     paired: set[int] = set()
     for i, r_i in enumerate(edge_records):
         if i in paired or r_i["explicit_lane"] is not None:
@@ -442,6 +514,21 @@ def _bundle_corridors(
                         rec["label_side"] = _auto_pair_side(pts[seg_i], pts[seg_i + 1])
                 break
 
+    # Precompute arrival/departure counts so unshared endpoints can center cleanly
+    depart_counts: dict[tuple[str, int, int], int] = {}
+    arrive_counts: dict[tuple[str, int, int], int] = {}
+    for idx, rec in enumerate(edge_records):
+        if idx in paired or len(rec["grid_pts"]) < 2:
+            continue
+        u0 = _unit(rec["grid_pts"][0], rec["grid_pts"][1])
+        if u0 is not None:
+            dk = (rec["src"], *_dir_key(u0))
+            depart_counts[dk] = depart_counts.get(dk, 0) + 1
+        u1 = _unit(rec["grid_pts"][-2], rec["grid_pts"][-1])
+        if u1 is not None:
+            ak = (rec["tgt"], *_dir_key(u1))
+            arrive_counts[ak] = arrive_counts.get(ak, 0) + 1
+
     # 2. Shared-prefix fan-out corridors (same src, same first unit vector)
     prefix_groups: dict[tuple[str, int, int], list[int]] = {}
     for idx, rec in enumerate(edge_records):
@@ -450,7 +537,7 @@ def _bundle_corridors(
         u = _unit(rec["grid_pts"][0], rec["grid_pts"][1])
         if u is None:
             continue
-        key = (rec["src"], int(round(u[0] * 100)), int(round(u[1] * 100)))
+        key = (rec["src"], *_dir_key(u))
         prefix_groups.setdefault(key, []).append(idx)
 
     bundled: set[int] = set()
@@ -479,15 +566,20 @@ def _bundle_corridors(
             continue
         seg_vals = [item[0] for item in lengths]
         if max(seg_vals) - min(seg_vals) <= 1e-3:
-            # Shared junction/anchor: order left-turning (-n) -> straight -> right-turning (+n)
             lengths.sort(key=lambda item: (item[1], item[2]))
         else:
             side_sign = 1.0 if sum(branch_sides) > 0 else -1.0
             lengths.sort(key=lambda item: item[0], reverse=(side_sign > 0))
         slots = slot_offsets(len(lengths))
         for (_, _, idx), slot in zip(lengths, slots):
-            edge_records[idx]["lane"] = slot
-            edge_records[idx]["lane_end"] = slot
+            rec = edge_records[idx]
+            rec["lane"] = slot
+            pts = rec["grid_pts"]
+            u_end = _unit(pts[-2], pts[-1])
+            has_shared_arrival = (
+                u_end is not None and arrive_counts.get((rec["tgt"], *_dir_key(u_end)), 0) >= 2
+            )
+            rec["lane_end"] = slot if has_shared_arrival else 0.0
             bundled.add(idx)
 
     # 3. Shared-suffix merge corridors (same tgt, same final unit vector)
@@ -499,7 +591,7 @@ def _bundle_corridors(
         u = _unit(pts[-2], pts[-1])
         if u is None:
             continue
-        key = (rec["tgt"], int(round(u[0] * 100)), int(round(u[1] * 100)))
+        key = (rec["tgt"], *_dir_key(u))
         suffix_groups.setdefault(key, []).append(idx)
 
     for idxs in suffix_groups.values():
@@ -533,8 +625,14 @@ def _bundle_corridors(
             lengths.sort(key=lambda item: item[0], reverse=(side_sign > 0))
         slots = slot_offsets(len(lengths))
         for (_, _, idx), slot in zip(lengths, slots):
-            edge_records[idx]["lane"] = slot
-            edge_records[idx]["lane_end"] = slot
+            rec = edge_records[idx]
+            pts = rec["grid_pts"]
+            u_start = _unit(pts[0], pts[1])
+            has_shared_departure = (
+                u_start is not None and depart_counts.get((rec["src"], *_dir_key(u_start)), 0) >= 2
+            )
+            rec["lane"] = slot if has_shared_departure else 0.0
+            rec["lane_end"] = slot
 
 
 def _parse_anchors(raw_anchors: dict[str, Any], stations: dict[str, Station]) -> dict[str, Anchor]:
@@ -579,24 +677,150 @@ def _parse_bundles(raw_bundles: dict[str, Any]) -> dict[str, BundleOverride]:
         count_val = bd.get("count")
         if count_val is not None and not isinstance(count_val, bool):
             count_val = int(count_val)
+        b_style = normalize_label_style(str(bd["style"])) if "style" in bd and bd["style"] is not None else None
+        b_rot = bool(bd["rotate"]) if "rotate" in bd and bd["rotate"] is not None else None
         bundles[bid] = BundleOverride(
             id=bid,
             text=str(bd["text"]) if "text" in bd and bd["text"] is not None else None,
             at=float(bd["at"]) if "at" in bd and bd["at"] is not None else None,
             side=str(bd["side"]) if "side" in bd and bd["side"] is not None else None,
             offset=bd["offset"] if "offset" in bd else None,
-            style=str(bd["style"]) if "style" in bd and bd["style"] is not None else None,
+            rotate=b_rot,
+            style=b_style,
             count=count_val,
             dx=float(bd.get("dx", 0.0)),
             dy=float(bd.get("dy", 0.0)),
+            css_classes=_parse_css_classes(bd.get("class")),
+            html_id=str(bd["id"]).strip() if bd.get("id") else None,
         )
     return bundles
+
+
+def _resolve_edge_route(
+    key: str,
+    raw_route_steps: tuple[Any, ...],
+    src_st: Station | None,
+    tgt_st: Station | None,
+    anchors: dict[str, Anchor],
+) -> tuple[list[Point], int | None, str | None, str | None]:
+    gap_indices = [i for i, st in enumerate(raw_route_steps) if st == ".."]
+    if len(gap_indices) > 1:
+        raise ValueError(f"Edge {key!r} route may contain at most one '..' bridge marker.")
+
+    if not gap_indices:
+        prefix_raw = raw_route_steps
+        suffix_raw: tuple[Any, ...] = ()
+    else:
+        g_idx = gap_indices[0]
+        prefix_raw = raw_route_steps[:g_idx]
+        suffix_raw = raw_route_steps[g_idx + 1 :]
+
+    prefix_pts: list[Point] = []
+    inline_seg: int | None = None
+    first_anchor: str | None = None
+    last_anchor: str | None = None
+
+    cur_c = src_st.col if src_st else 0.0
+    cur_r = src_st.row if src_st else 0.0
+    for step in prefix_raw:
+        if step == "$":
+            inline_seg = len(prefix_pts)
+            continue
+        if isinstance(step, str) and step.startswith("@"):
+            aid = step[1:].strip()
+            if aid not in anchors:
+                raise ValueError(f"Edge {key!r} references unknown anchor {step!r}.")
+            anc = anchors[aid]
+            cur_c, cur_r = anc.col, anc.row
+            if not prefix_pts:
+                first_anchor = aid
+            last_anchor = aid
+            prefix_pts.append((cur_c, cur_r))
+        elif isinstance(step, str):
+            parsed = parse_compass_step(step)
+            if parsed is None:
+                raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
+            cur_c, cur_r = step_compass(cur_c, cur_r, parsed[0], parsed[1])
+            prefix_pts.append((cur_c, cur_r))
+            last_anchor = None
+        elif isinstance(step, (list, tuple)) and len(step) == 2:
+            cur_c, cur_r = float(step[0]), float(step[1])
+            prefix_pts.append((cur_c, cur_r))
+            last_anchor = None
+        else:
+            raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
+
+    if not gap_indices:
+        return (prefix_pts, inline_seg, first_anchor, last_anchor)
+
+    suffix_concrete: list[Any] = [s for s in suffix_raw if s != "$"]
+    suffix_dollar_k: int | None = None
+    seen_conc = 0
+    for s in suffix_raw:
+        if s == "$":
+            suffix_dollar_k = seen_conc
+        else:
+            seen_conc += 1
+
+    suffix_pts_rev: list[Point] = []
+    cur_c = tgt_st.col if tgt_st else 0.0
+    cur_r = tgt_st.row if tgt_st else 0.0
+    for step in reversed(suffix_concrete):
+        if isinstance(step, str) and step.startswith("@"):
+            aid = step[1:].strip()
+            if aid not in anchors:
+                raise ValueError(f"Edge {key!r} references unknown anchor {step!r}.")
+            anc = anchors[aid]
+            cur_c, cur_r = anc.col, anc.row
+            suffix_pts_rev.append((cur_c, cur_r))
+        elif isinstance(step, str):
+            parsed = parse_compass_step(step)
+            if parsed is None:
+                raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
+            opp_dir = _OPPOSITE_DIR[parsed[0]]
+            cur_c, cur_r = step_compass(cur_c, cur_r, opp_dir, parsed[1])
+            suffix_pts_rev.append((cur_c, cur_r))
+        elif isinstance(step, (list, tuple)) and len(step) == 2:
+            cur_c, cur_r = float(step[0]), float(step[1])
+            suffix_pts_rev.append((cur_c, cur_r))
+        else:
+            raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
+
+    suffix_pts = list(reversed(suffix_pts_rev))
+    if suffix_dollar_k is not None:
+        inline_seg = len(prefix_pts) + suffix_dollar_k
+
+    route_pts = list(prefix_pts)
+    for pt in suffix_pts:
+        if route_pts and math.hypot(route_pts[-1][0] - pt[0], route_pts[-1][1] - pt[1]) < 1e-6:
+            if inline_seg is not None and inline_seg >= len(route_pts):
+                inline_seg = max(0, inline_seg - 1)
+            continue
+        route_pts.append(pt)
+
+    last_anchor = None
+    if suffix_concrete and isinstance(suffix_concrete[-1], str) and suffix_concrete[-1].startswith("@"):
+        last_anchor = suffix_concrete[-1][1:].strip()
+
+    return (route_pts, inline_seg, first_anchor, last_anchor)
 
 
 def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
     """Parse and normalize a raw `rt-linkmap/v1` YAML mapping into a `MapSpec`."""
     layout = _parse_layout(raw)
-    custom_families = {str(k): dict(v) for k, v in (raw.get("families") or {}).items()}
+
+    theme_raw = raw.get("theme") if isinstance(raw.get("theme"), dict) else {}
+    custom_families: dict[str, dict[str, Any]] = {}
+    for k, v in (raw.get("families") or {}).items():
+        custom_families[str(k)] = dict(v)
+    for k, v in (theme_raw.get("families") or {}).items():
+        custom_families[str(k)] = dict(v)
+
+    theme_css = str(theme_raw["css"]) if theme_raw.get("css") is not None else None
+    css_classes = _parse_css_classes(raw.get("class")) + _parse_css_classes(theme_raw.get("class"))
+    if len(css_classes) > 1:
+        css_classes = tuple(dict.fromkeys(css_classes))
+
     eff_tokens = merge_tokens(tokens, {"families": custom_families}) if custom_families else tokens
     eff_grid_r = eff_tokens.grid.r * layout.spacing
 
@@ -609,6 +833,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
     zones: list[Zone] = []
     for zid, zspec in (raw.get("zones") or {}).items():
         zraw = dict(zspec)
+        z_html_id = str(zraw.pop("id")).strip() if zraw.get("id") else None
+        z_classes = _parse_css_classes(zraw.pop("class", None))
         zraw["id"] = str(zid)
         lbl = zraw.get("label")
         if isinstance(lbl, dict):
@@ -621,15 +847,19 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                 zraw["label_edge"] = lbl["edge"]
             if "side" in lbl:
                 zraw["label_side"] = lbl["side"]
-            if "pos" in lbl:
-                zraw["label_pos"] = lbl["pos"]
+            if "pos" in lbl and lbl["pos"] is not None:
+                zraw["label_pos"] = _normalize_compass_pos(lbl["pos"], _LEGACY_ZONE_POS)
             if "at" in lbl:
                 zraw["label_t"] = lbl["at"]
             if "offset" in lbl:
                 zraw["label_offset"] = lbl["offset"]
+            if "rotate" in lbl and lbl["rotate"] is not None:
+                zraw["label_rotate"] = bool(lbl["rotate"])
             if "align" in lbl and lbl["align"] in _ALIGN_TO_ANCHOR:
                 zraw["label_anchor"] = _ALIGN_TO_ANCHOR[lbl["align"]]
-        zones.append(Zone(id=str(zid), raw=zraw))
+        elif "label_pos" in zraw and zraw["label_pos"] is not None:
+            zraw["label_pos"] = _normalize_compass_pos(zraw["label_pos"], _LEGACY_ZONE_POS)
+        zones.append(Zone(id=str(zid), raw=zraw, css_classes=z_classes, html_id=z_html_id))
 
     edge_records: list[dict[str, Any]] = []
     for key, val in (raw.get("edges") or {}).items():
@@ -649,56 +879,20 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                 raw_type, params, explicit_style, explicit_family, eff_tokens
             )
 
-            # Resolve route steps (compass steps, @anchor refs, [col, row], inline '$')
             raw_route_steps = tuple(ed.get("route", []))
-            route_pts: list[Point] = []
-            inline_seg: int | None = None
-            first_anchor: str | None = None
-            last_anchor: str | None = None
-            if src in stations:
-                cur_c, cur_r = stations[src].col, stations[src].row
-            else:
-                cur_c, cur_r = 0.0, 0.0
+            route_pts, inline_seg, first_anchor, last_anchor = _resolve_edge_route(
+                str(key), raw_route_steps, stations.get(src), stations.get(tgt), anchors
+            )
 
-            for step in raw_route_steps:
-                if step == "$":
-                    inline_seg = len(route_pts)
-                    continue
-                if isinstance(step, str) and step.startswith("@"):
-                    aid = step[1:].strip()
-                    if aid not in anchors:
-                        raise ValueError(f"Edge {key!r} references unknown anchor {step!r}.")
-                    anc = anchors[aid]
-                    cur_c, cur_r = anc.col, anc.row
-                    if not route_pts:
-                        first_anchor = aid
-                    last_anchor = aid
-                    route_pts.append((cur_c, cur_r))
-                elif isinstance(step, str):
-                    parsed = parse_compass_step(step)
-                    if parsed is None:
-                        raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
-                    cur_c, cur_r = step_compass(cur_c, cur_r, parsed[0], parsed[1])
-                    route_pts.append((cur_c, cur_r))
-                    last_anchor = None
-                elif isinstance(step, (list, tuple)) and len(step) == 2:
-                    cur_c, cur_r = float(step[0]), float(step[1])
-                    route_pts.append((cur_c, cur_r))
-                    last_anchor = None
-                else:
-                    raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
-
-            # Parse label (absent -> default; ""/false -> empty; str -> text; dict -> struct)
             lbl_raw = ed.get("label")
             label = default_label
             label_seg = inline_seg
             label_at = 0.5
             explicit_side: str | None = None
             label_style = layout.label_style
-            explicit_offset = False
-            explicit_rotate = False
+            label_rotate = layout.label_rotate
             label_offset: str | float = "0px" if label_style == "pill" else "12.5px"
-            label_rotate = False if label_style == "pill" else True
+            explicit_offset = False
             label_anchor: str | None = None
             label_dx = 0.0
             label_dy = 0.0
@@ -712,11 +906,9 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     label = lbl_raw
                 elif isinstance(lbl_raw, dict):
                     if "style" in lbl_raw and lbl_raw["style"] is not None:
-                        label_style = str(lbl_raw["style"]).strip()
+                        label_style = normalize_label_style(str(lbl_raw["style"]))
                         if not explicit_offset:
                             label_offset = "0px" if label_style == "pill" else "12.5px"
-                        if not explicit_rotate:
-                            label_rotate = False if label_style == "pill" else True
                     if "text" in lbl_raw:
                         label = "" if lbl_raw["text"] is False else str(lbl_raw["text"])
                     if "seg" in lbl_raw:
@@ -728,9 +920,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     if "offset" in lbl_raw:
                         label_offset = lbl_raw["offset"]
                         explicit_offset = True
-                    if "rotate" in lbl_raw:
+                    if "rotate" in lbl_raw and lbl_raw["rotate"] is not None:
                         label_rotate = bool(lbl_raw["rotate"])
-                        explicit_rotate = True
                     if "align" in lbl_raw:
                         al = lbl_raw["align"]
                         if al not in _ALIGN_TO_ANCHOR:
@@ -800,6 +991,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     "label_bundle": label_bundle,
                     "label_count": label_count,
                     "grid_pts": grid_pts,
+                    "css_classes": _parse_css_classes(ed.get("class")),
+                    "html_id": str(ed["id"]).strip() if ed.get("id") else None,
                 }
             )
 
@@ -833,6 +1026,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             first_anchor=rec["first_anchor"],
             last_anchor=rec["last_anchor"],
             raw_route=rec["raw_route"],
+            css_classes=rec["css_classes"],
+            html_id=rec["html_id"],
         )
         for idx, rec in enumerate(edge_records)
     )
@@ -845,6 +1040,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
         anchors=anchors,
         bundles=bundles,
         custom_families=custom_families,
+        theme_css=theme_css,
+        css_classes=css_classes,
         zones=tuple(zones),
         stations=stations,
         threads=threads,

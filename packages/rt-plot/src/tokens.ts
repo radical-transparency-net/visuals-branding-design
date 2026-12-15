@@ -64,10 +64,11 @@ export function parseTokens(raw: Record<string, unknown>): Tokens {
 
   const families: Record<string, LinkFamily> = {};
   for (const [famKey, famObj] of Object.entries(raw.families as Record<string, Record<string, unknown>>)) {
+    const rawRels = (famObj.types ?? famObj.relations ?? []) as string[];
     families[famKey] = {
       key: famKey,
       label: String(famObj.label),
-      relations: (famObj.relations as string[]).map(String),
+      relations: rawRels.map(String),
       light: String(famObj.light),
       dark: String(famObj.dark),
     };
@@ -164,10 +165,11 @@ export function mergeTokens(base: Tokens, overrides?: TokenOverrides | null): To
   if (overrides.families) {
     for (const [k, ov] of Object.entries(overrides.families)) {
       const b = families[k];
+      const rawRels = ov.types ?? ov.relations;
       families[k] = {
         key: k,
         label: ov.label ?? b?.label ?? k,
-        relations: ov.relations ? ov.relations.map(String) : (b?.relations ?? []),
+        relations: rawRels ? rawRels.map(String) : (b?.relations ?? []),
         light: ov.light ?? b?.light ?? "#1c4ed8",
         dark: ov.dark ?? b?.dark ?? "#729eff",
       };

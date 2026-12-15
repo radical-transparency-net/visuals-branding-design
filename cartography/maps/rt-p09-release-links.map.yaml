@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p09-release-links
 title: "RT-P09: Release Links"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   ds_pid:
     at: [1, 0]

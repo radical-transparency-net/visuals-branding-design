@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: rt-p01-profile-declaration
 title: "RT-P01: Profile Declaration"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   resource:
     at: [0, 4]

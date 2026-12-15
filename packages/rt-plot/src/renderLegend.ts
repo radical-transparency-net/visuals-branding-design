@@ -194,22 +194,25 @@ export function renderLegendSvg(
     `<text class="legend-sub" x="${fmt(mxPos + 30)}" y="${fmt(myPos + 9)}" dominant-baseline="central">Dashed muted rim + ? corner badge</text>`,
   );
 
-  const css = renderThemeCss(tokens, theme);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">
+  const rootId = `rt-plot-legend-${theme}`;
+  const css = renderThemeCss(tokens, theme, 1.0, rootId);
+  const vignetteId = `mesh-vignette-${rootId}`;
+  const maskId = `mesh-fade-mask-${rootId}`;
+  return `<svg id="${rootId}" class="rt-plot rt-plot-legend" data-theme="${theme}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">
   <style>
   ${css}
   </style>
   <defs>
-    <radialGradient id="mesh-vignette" cx="50%" cy="50%" r="65%">
+    <radialGradient id="${vignetteId}" cx="50%" cy="50%" r="65%">
       <stop offset="55%" stop-color="#ffffff"/>
       <stop offset="100%" stop-color="#282828"/>
     </radialGradient>
-    <mask id="mesh-fade-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">
-      <rect x="0" y="0" width="${width}" height="${height}" fill="url(#mesh-vignette)"/>
+    <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">
+      <rect x="0" y="0" width="${width}" height="${height}" fill="url(#${vignetteId})"/>
     </mask>
   </defs>
   <rect class="canvas-bg" x="0" y="0" width="${width}" height="${height}" rx="10"/>
-  <g mask="url(#mesh-fade-mask)">
+  <g mask="url(#${maskId})">
     <path class="mesh-line" stroke-width="0.7" d="${meshD}"/>
     <g>${meshPins}</g>
   </g>

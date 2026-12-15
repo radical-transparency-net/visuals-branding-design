@@ -94,8 +94,9 @@ schema: rt-linkmap/v1
 id: mut-test
 title: Mutation Test
 layout:
-  label_style: pill
-  bundle_labels: auto
+  label:
+    style: pill
+    bundle: auto
 nodes:
   hub: { at: [2, 2], type: resource+ }
   leaf: { at: [6, 2], type: profile }
@@ -125,7 +126,7 @@ edges:
     spec = updateZone(zoned.spec, zoned.zoneId, { family: "description", label_badge: "META", label: "Docs" });
     spec = upsertCustomFamily(spec, "prov_flow", {
       label: "PROV Flow",
-      relations: ["prov:wasInformedBy"],
+      types: ["prov:wasInformedBy"],
       light: "#a62c4b",
       dark: "#f07896",
     });
@@ -206,11 +207,31 @@ edges:
     assert.equal(draggedIn.edge, "W");
     assert.equal(draggedIn.side, "inside");
 
-    // Station infoPill mutation round-trip
-    spec = updateStation(spec, "a", { infoPill: { icon: "check", tone: "ok" } });
+    // Station indicator mutation round-trip (plus rect zone 8-way NESW & .. bridge round-trip)
+    spec = updateStation(spec, "a", { indicator: { icon: "check", tone: "ok", pos: "SE" } });
     const { spec: committed, yaml } = commitSpec(spec);
-    assert.match(yaml, /info_pill:/);
-    assert.deepEqual(committed.stations.a!.infoPill, { icon: "check", tone: "ok" });
+    assert.match(yaml, /indicator:/);
+    assert.deepEqual(committed.stations.a!.indicator, { icon: "check", tone: "ok", pos: "SE" });
+
+    const rectSpec = parseMapYaml(`
+schema: rt-linkmap/v1
+id: rect-nesw
+title: Rect NESW
+zones:
+  rz: { shape: rect, cells: [0, 0, 4, 2], label: { text: "Step", pos: NE } }
+nodes:
+  a: { at: [1, 1], type: resource }
+  b: { at: [6, 2], type: profile }
+edges:
+  a->b: { type: rel/profile, route: [1E, "..", 1W] }
+`);
+    const rectLay = computeLayout(rectSpec, DEFAULT_TOKENS);
+    assert.equal(rectLay.zones[0]!.shape, "rect");
+    const rGhosts = computeZoneLabelGhosts(rectLay.zones[0]!, rectLay.textScale);
+    assert.equal(rGhosts.length, 16); // 8 NESW x 2 sides
+    assert.ok(rGhosts.some((g) => g.key === "N:inside"));
+    assert.ok(rGhosts.some((g) => g.key === "SE:outside"));
+    assert.ok(rectLay.threads[0]!.spans.length >= 2);
   });
 
   it("shifts odd-r cells via axial coordinates preserving 60-degree lattice angles", () => {
@@ -288,8 +309,9 @@ schema: rt-linkmap/v1
 id: label-ghosts-test
 title: Label Ghosts Test
 layout:
-  label_style: pill
-  bundle_labels: auto
+  label:
+    style: pill
+    bundle: auto
 anchors:
   fan: [4, 2]
 nodes:

@@ -1,19 +1,11 @@
 schema: rt-linkmap/v1
 id: ex04-pills-bundles-anchors
-title: "Example 04: Pill Labels, Bulk Bundles, Anchors & Missing Nodes"
+title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes"
 
 layout:
   spacing: 1.1
-  label_style: pill
-  bundle_labels: auto
-
-anchors:
-  nw_fan:
-    from: weblink
-    step: 3NW
-  se_fan:
-    from: weblink
-    step: 3E
+  label:
+    bundle: auto
 
 zones:
   conneg_zone:
@@ -25,7 +17,7 @@ zones:
       badge: "RT-P03"
       text: "Content Neg."
       style: split_pill
-      edge: E
+      edge: SE
       side: outside
       offset: 16px
 
@@ -75,26 +67,26 @@ nodes:
 edges:
   weblink->ls1:
     type: rel/linkset
-    route: ["@nw_fan"]
+    route: [3NW]
   weblink->ls2:
     type: rel/linkset
-    route: ["@nw_fan"]
+    route: [3NW]
   weblink->ls3:
     type: rel/linkset
-    route: ["@nw_fan"]
+    route: [3NW]
   weblink->ls4:
     type: rel/linkset
-    route: ["@nw_fan"]
+    route: [3NW]
 
   weblink->rep_html:
     type: rel/alternate
-    route: ["@se_fan"]
+    route: [3E]
   weblink->rep_jsonld:
     type: rel/alternate
-    route: ["@se_fan"]
+    route: [3E]
   weblink->rep_ttl:
     type: rel/alternate
-    route: ["@se_fan"]
+    route: [3E]
 
   weblink->missing_canon:
     type: rel/canonical?

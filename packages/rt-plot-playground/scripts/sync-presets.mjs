@@ -19,7 +19,7 @@ function readPresetsFromDir(dirPath, group) {
     .sort()
     .map((f) => {
       const id = f.replace(/\.map\.yaml$/, "");
-      const yaml = fs.readFileSync(path.join(dirPath, f), "utf-8");
+      const yaml = fs.readFileSync(path.join(dirPath, f), "utf-8").replace(/\r\n/g, "\n");
       return {
         id,
         group,
@@ -50,8 +50,8 @@ title: "Custom Link Map"
 layout:
   spacing: 1.0
   text_scale: 1.0
-  label_style: pill
-  bundle_labels: auto
+  label:
+    bundle: auto
 
 nodes:
   resource_a:

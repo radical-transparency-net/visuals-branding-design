@@ -1,12 +1,12 @@
-import { HEX_NORMALS, type Point, type ZoneLayout } from "@radical-transparency/rt-plot";
+import { HEX_NORMALS, type CompassPos, type Point, type ZoneLayout } from "@radical-transparency/rt-plot";
 
-export type RectCornerPos = "TL" | "TR" | "BL" | "BR";
+export type RectCompassPos = CompassPos;
 
 export interface ZoneLabelGhost {
   key: string;
   shape: "poly" | "rect";
   edge?: string;
-  pos?: RectCornerPos;
+  pos?: RectCompassPos;
   side: "inside" | "outside";
   cx: number;
   cy: number;
@@ -26,14 +26,14 @@ export interface ZoneLabelDragResult {
   labelPt: Point;
   readoutText: string;
   edge?: string;
-  pos?: RectCornerPos;
+  pos?: RectCompassPos;
   side: "inside" | "outside";
   offsetPx: number;
   at?: number;
 }
 
 const EDGE_ORDER = ["E", "SE", "SW", "W", "NW", "NE"] as const;
-const RECT_CORNERS: RectCornerPos[] = ["TL", "TR", "BL", "BR"];
+const RECT_POSITIONS: RectCompassPos[] = ["NW", "N", "NE", "E", "SE", "S", "SW", "W"];
 
 function canonicalEdgeSpan(p0: Point, p1: Point): [Point, Point] {
   if (p1[0] < p0[0] - 1e-3 || (Math.abs(p1[0] - p0[0]) <= 1e-3 && p1[1] < p0[1])) {
@@ -62,6 +62,39 @@ export function defaultZoneLabelOffsetPx(
   return 13.0 * textScale;
 }
 
+function rectAnchorForPos(
+  x0: number,
+  y0: number,
+  zw: number,
+  zh: number,
+  pos: RectCompassPos,
+): { ax: number; ay: number; nx: number; ny: number } {
+  let ax: number;
+  let nx = 0;
+  if (pos === "N" || pos === "S") {
+    ax = x0 + 0.5 * zw;
+  } else if (pos.includes("W")) {
+    ax = pos === "W" ? x0 : x0 + Math.min(34, zw * 0.25);
+    if (pos === "W") nx = -1;
+  } else {
+    ax = pos === "E" ? x0 + zw : x0 + zw - Math.min(34, zw * 0.25);
+    if (pos === "E") nx = 1;
+  }
+
+  let ay: number;
+  let ny = 0;
+  if (pos === "E" || pos === "W") {
+    ay = y0 + 0.5 * zh;
+  } else if (pos.includes("N")) {
+    ay = y0;
+    ny = -1;
+  } else {
+    ay = y0 + zh;
+    ny = 1;
+  }
+  return { ax, ay, nx, ny };
+}
+
 export function computeZoneLabelGhosts(zl: ZoneLayout, textScale = 1.0): ZoneLabelGhost[] {
   const zStyle = String(zl.spec.label_style ?? (zl.spec.label_badge ? "split_pill" : "text"));
   const ghosts: ZoneLabelGhost[] = [];
@@ -82,7 +115,8 @@ export function computeZoneLabelGhosts(zl: ZoneLayout, textScale = 1.0): ZoneLab
       const mx = 0.5 * (ea[0] + eb[0]);
       const my = 0.5 * (ea[1] + eb[1]);
       const [nx, ny] = norm;
-      const angleDeg = zStyle === "split_pill" ? 0 : foldEdgeAngle(tx, ty);
+      const zRot = zl.spec.label_rotate !== undefined ? Boolean(zl.spec.label_rotate) : true;
+      const angleDeg = zRot ? foldEdgeAngle(tx, ty) : 0;
 
       for (const side of ["outside", "inside"] as const) {
         const sign = side === "outside" ? 1 : -1;
@@ -110,12 +144,8 @@ export function computeZoneLabelGhosts(zl: ZoneLayout, textScale = 1.0): ZoneLab
   if (zl.shape === "rect" && zl.bounds) {
     const [x0, y0, zw, zh] = zl.bounds;
     const defaultOffset = defaultZoneLabelOffsetPx(zStyle, "inside", textScale, "rect");
-    for (const pos of RECT_CORNERS) {
-      const isL = pos.includes("L");
-      const isT = pos.includes("T");
-      const ax = isL ? x0 + Math.min(34, zw * 0.25) : x0 + zw - Math.min(34, zw * 0.25);
-      const ay = isT ? y0 : y0 + zh;
-      const ny = isT ? -1 : 1;
+    for (const pos of RECT_POSITIONS) {
+      const { ax, ay, nx, ny } = rectAnchorForPos(x0, y0, zw, zh, pos);
       for (const side of ["outside", "inside"] as const) {
         const sign = side === "outside" ? 1 : -1;
         ghosts.push({
@@ -123,11 +153,11 @@ export function computeZoneLabelGhosts(zl: ZoneLayout, textScale = 1.0): ZoneLab
           shape: "rect",
           pos,
           side,
-          cx: ax,
+          cx: ax + sign * nx * defaultOffset,
           cy: ay + sign * ny * defaultOffset,
           anchorX: ax,
           anchorY: ay,
-          nx: 0,
+          nx,
           ny,
           defaultOffset,
           angleDeg: 0,
@@ -212,21 +242,19 @@ export function resolveZoneLabelDrag(
 
   if (zl.shape === "rect" && zl.bounds) {
     const [x0, y0, zw, zh] = zl.bounds;
-    const posX = cursor[0] < x0 + zw * 0.5 ? "L" : "R";
-    const posY = cursor[1] < y0 + zh * 0.5 ? "T" : "B";
-    const pos = `${posY}${posX}` as RectCornerPos;
-    const edgeY = posY === "T" ? y0 : y0 + zh;
-    const ny = posY === "T" ? -1 : 1;
-    const signedY = (cursor[1] - edgeY) * ny;
-    const side: "inside" | "outside" = signedY >= 0 ? "outside" : "inside";
+    const relX = (cursor[0] - x0) / (zw || 1);
+    const posX = relX < 0.35 ? "W" : relX > 0.65 ? "E" : "";
+    const posY = cursor[1] < y0 + zh * 0.5 ? "N" : "S";
+    const pos = `${posY}${posX}` as RectCompassPos;
+    const { ax, ay, nx, ny } = rectAnchorForPos(x0, y0, zw, zh, pos);
+    const signedDist = (cursor[0] - ax) * nx + (cursor[1] - ay) * ny;
+    const side: "inside" | "outside" = signedDist >= 0 ? "outside" : "inside";
     const sign = side === "outside" ? 1 : -1;
 
-    const rawOff = Math.abs(signedY);
+    const rawOff = Math.abs(signedDist);
     const defaultOff = defaultZoneLabelOffsetPx(zStyle, side, textScale, "rect");
     const snappedOff = Math.abs(rawOff - defaultOff) < 5.0;
     const offPx = snappedOff ? Math.round(defaultOff) : Math.max(4, Math.min(90, Math.round(rawOff)));
-
-    const anchorX = posX === "L" ? x0 + Math.min(34, zw * 0.25) : x0 + zw - Math.min(34, zw * 0.25);
 
     return {
       patch: {
@@ -235,8 +263,8 @@ export function resolveZoneLabelDrag(
         label_offset: snappedOff && side === "inside" ? undefined : `${offPx}px`,
       },
       activeGhostKey: `${pos}:${side}`,
-      anchorPt: [anchorX, edgeY],
-      labelPt: [anchorX, edgeY + sign * ny * offPx],
+      anchorPt: [ax, ay],
+      labelPt: [ax + sign * nx * offPx, ay + sign * ny * offPx],
       readoutText: `${pos} · ${side} · ${offPx}px`,
       pos,
       side,

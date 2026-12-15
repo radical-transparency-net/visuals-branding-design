@@ -190,10 +190,11 @@ def load_tokens(path: Path | None = None) -> Tokens:
 
     families: dict[str, LinkFamily] = {}
     for fam_key, fam in raw["families"].items():
+        rels = fam.get("types", fam.get("relations", ()))
         families[fam_key] = LinkFamily(
             key=fam_key,
             label=str(fam["label"]),
-            relations=tuple(str(r) for r in fam["relations"]),
+            relations=tuple(str(r) for r in rels),
             light=str(fam["light"]),
             dark=str(fam["dark"]),
         )
@@ -287,7 +288,7 @@ def merge_tokens(base: Tokens, overrides: dict[str, Any] | None) -> Tokens:
     families = dict(base.families)
     for fam_key, fam_ov in (overrides.get("families") or {}).items():
         b_fam = families.get(fam_key)
-        rels = fam_ov.get("relations", b_fam.relations if b_fam else ())
+        rels = fam_ov.get("types", fam_ov.get("relations", b_fam.relations if b_fam else ()))
         families[fam_key] = LinkFamily(
             key=fam_key,
             label=str(fam_ov.get("label", b_fam.label if b_fam else fam_key)),

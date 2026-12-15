@@ -7,8 +7,10 @@ import {
   type Anchor,
   type BadgePos,
   type BundleOverride,
+  type CompassPos,
   type ComputedLayout,
   type CustomFamilyInput,
+  type Indicator,
   type InfoPill,
   type LabelStyle,
   type LayoutConfig,
@@ -43,7 +45,7 @@ function uniqueId(prefix: string, existing: Set<string>): string {
 function getWaypointRawIndices(rawRoute: unknown[]): number[] {
   const indices: number[] = [];
   for (let i = 0; i < rawRoute.length; i++) {
-    if (rawRoute[i] !== "$") indices.push(i);
+    if (rawRoute[i] !== "$" && rawRoute[i] !== "..") indices.push(i);
   }
   return indices;
 }
@@ -52,7 +54,7 @@ function materializeNonAnchorRoute(th: Thread): unknown[] {
   const raw = th.rawRoute.length > 0 ? [...th.rawRoute] : th.route.map(([c, r]) => [c, r]);
   let wpIdx = 0;
   for (let i = 0; i < raw.length; i++) {
-    if (raw[i] === "$") continue;
+    if (raw[i] === "$" || raw[i] === "..") continue;
     const item = raw[i];
     if (typeof item === "string" && item.startsWith("@")) {
       wpIdx++;
@@ -67,30 +69,38 @@ function materializeNonAnchorRoute(th: Thread): unknown[] {
 
 export function updateDiagramMeta(
   spec: MapSpec,
-  patch: { id?: string; title?: string },
+  patch: { id?: string; title?: string; cssClasses?: string[]; themeCss?: string | null },
 ): MapSpec {
   return {
     ...spec,
     id: patch.id !== undefined ? patch.id : spec.id,
     title: patch.title !== undefined ? patch.title : spec.title,
+    cssClasses: patch.cssClasses !== undefined ? patch.cssClasses : spec.cssClasses,
+    themeCss: patch.themeCss !== undefined ? patch.themeCss : spec.themeCss,
   };
 }
 
 export function updateLayout(spec: MapSpec, patch: Partial<LayoutConfig>): MapSpec {
   const prevStyle = spec.layout.labelStyle;
   const nextStyle = patch.labelStyle ?? prevStyle;
+  const prevRotate = spec.layout.labelRotate;
+  const nextRotate = patch.labelRotate ?? prevRotate;
   let threads = spec.threads;
-  if (nextStyle !== prevStyle) {
+  if (nextStyle !== prevStyle || nextRotate !== prevRotate) {
     threads = spec.threads.map((th) => {
-      if (th.labelStyle !== prevStyle) return th;
-      const wasDefaultOff = th.labelOffset === (prevStyle === "pill" ? "0px" : "12.5px");
-      const wasDefaultRot = th.labelRotate === (prevStyle !== "pill");
-      return {
-        ...th,
-        labelStyle: nextStyle,
-        labelOffset: wasDefaultOff ? (nextStyle === "pill" ? "0px" : "12.5px") : th.labelOffset,
-        labelRotate: wasDefaultRot ? nextStyle !== "pill" : th.labelRotate,
-      };
+      let next = th;
+      if (nextStyle !== prevStyle && th.labelStyle === prevStyle) {
+        const wasDefaultOff = th.labelOffset === (prevStyle === "pill" ? "0px" : "12.5px");
+        next = {
+          ...next,
+          labelStyle: nextStyle,
+          labelOffset: wasDefaultOff ? (nextStyle === "pill" ? "0px" : "12.5px") : th.labelOffset,
+        };
+      }
+      if (nextRotate !== prevRotate && th.labelRotate === prevRotate) {
+        next = { ...next, labelRotate: nextRotate };
+      }
+      return next;
     });
   }
   return {
@@ -122,7 +132,7 @@ export function upsertBundleOverride(
   id: string,
   override: Partial<Omit<BundleOverride, "id">>,
 ): MapSpec {
-  const existing = spec.bundles[id] ?? { id, dx: 0, dy: 0 };
+  const existing = spec.bundles[id] ?? { id, dx: 0, dy: 0, cssClasses: [], htmlId: null };
   return {
     ...spec,
     bundles: {
@@ -155,15 +165,18 @@ export function addStation(
     style: opts.style ?? "normal",
     state: "normal",
     badge: null,
-    badgePos: "corner",
-    infoPill: null,
+    badgePos: "NE",
+    badgePosExplicit: false,
+    indicator: null,
     label: opts.label ?? `<${id}>`,
     labelPos: "N",
     labelOffsetXY: null,
     labelNudge: ["0px", "0px"],
     labelAnchor: null,
-    labelStyle: "halo",
+    labelStyle: "normal",
     labelMaxChars: null,
+    cssClasses: [],
+    htmlId: null,
   };
   return {
     stationId: id,
@@ -197,7 +210,8 @@ export function updateStation(
       | "state"
       | "badge"
       | "badgePos"
-      | "infoPill"
+      | "badgePosExplicit"
+      | "indicator"
       | "label"
       | "labelPos"
       | "labelOffsetXY"
@@ -207,6 +221,8 @@ export function updateStation(
       | "labelMaxChars"
       | "col"
       | "row"
+      | "cssClasses"
+      | "htmlId"
     >
   >,
 ): MapSpec {
@@ -369,7 +385,7 @@ export function addEdge(
     labelAt: 0.5,
     labelSide: "top",
     labelOffset: labelStyle === "pill" ? "0px" : "12.5px",
-    labelRotate: labelStyle !== "pill",
+    labelRotate: spec.layout.labelRotate,
     labelAnchor: null,
     labelDx: 0,
     labelDy: 0,
@@ -379,6 +395,8 @@ export function addEdge(
     firstAnchor: null,
     lastAnchor: null,
     rawRoute,
+    cssClasses: [],
+    htmlId: null,
   };
 
   // Use rawType `rel/profile` by default so tokens.json resolves cleanly
@@ -424,6 +442,8 @@ export function updateEdge(
       | "labelBundle"
       | "labelCount"
       | "rawRoute"
+      | "cssClasses"
+      | "htmlId"
     >
   >,
 ): MapSpec {
@@ -433,9 +453,6 @@ export function updateEdge(
     if (patch.labelStyle !== undefined && patch.labelStyle !== th.labelStyle) {
       if (patch.labelOffset === undefined) {
         next.labelOffset = patch.labelStyle === "pill" ? "0px" : "12.5px";
-      }
-      if (patch.labelRotate === undefined) {
-        next.labelRotate = patch.labelStyle !== "pill";
       }
     }
     return next;
@@ -659,7 +676,7 @@ export function addZone(
     zoneId: id,
     spec: {
       ...spec,
-      zones: [...spec.zones, { id, raw }],
+      zones: [...spec.zones, { id, raw, cssClasses: [], htmlId: null }],
     },
   };
 }
@@ -668,6 +685,7 @@ export function updateZone(
   spec: MapSpec,
   id: string,
   patch: Record<string, unknown>,
+  metaPatch?: { cssClasses?: string[]; htmlId?: string | null },
 ): MapSpec {
   return {
     ...spec,
@@ -677,7 +695,12 @@ export function updateZone(
       for (const [k, v] of Object.entries(nextRaw)) {
         if (v === undefined) delete nextRaw[k];
       }
-      return { id, raw: nextRaw };
+      return {
+        id,
+        raw: nextRaw,
+        cssClasses: metaPatch?.cssClasses !== undefined ? metaPatch.cssClasses : zn.cssClasses,
+        htmlId: metaPatch?.htmlId !== undefined ? metaPatch.htmlId : zn.htmlId,
+      };
     }),
   };
 }
@@ -687,7 +710,9 @@ export function renameZone(spec: MapSpec, oldId: string, rawNewId: string): MapS
   if (!newId || newId === oldId || spec.zones.some((z) => z.id === newId)) return spec;
   return {
     ...spec,
-    zones: spec.zones.map((zn) => (zn.id === oldId ? { id: newId, raw: { ...zn.raw, id: newId } } : zn)),
+    zones: spec.zones.map((zn) =>
+      zn.id === oldId ? { ...zn, id: newId, raw: { ...zn.raw, id: newId } } : zn,
+    ),
   };
 }
 
@@ -744,7 +769,7 @@ export function collectZoneContents(
       const raw = th.rawRoute.length > 0 ? th.rawRoute : th.route.map(([c, r]) => [c, r]);
       let wpIdx = 0;
       for (const step of raw) {
-        if (step === "$") continue;
+        if (step === "$" || step === "..") continue;
         const pt = th.route[wpIdx];
         const isAnchorRef = typeof step === "string" && step.startsWith("@");
         const isAbsCoord = Array.isArray(step) && step.length === 2;
@@ -809,7 +834,7 @@ export function moveZoneWithContents(
       const raw = th.rawRoute.length > 0 ? [...th.rawRoute] : th.route.map(([c, r]) => [c, r]);
       let wpIdx = 0;
       for (let i = 0; i < raw.length; i++) {
-        if (raw[i] === "$") continue;
+        if (raw[i] === "$" || raw[i] === "..") continue;
         if (wpSet.has(wpIdx) && th.route[wpIdx]) {
           const [nc, nr] = shiftOddRCell([th.route[wpIdx]![0], th.route[wpIdx]![1]], fromRef, toRef);
           raw[i] = [nc, nr];
@@ -842,7 +867,7 @@ export function moveZoneWithContents(
           : cell,
       );
     }
-    return { id: zn.id, raw };
+    return { ...zn, id: zn.id, raw };
   });
 
   return {
@@ -869,8 +894,8 @@ export function compactifyEdgeRoute(
   const nextRaw: unknown[] = [];
 
   for (const step of raw) {
-    if (step === "$") {
-      nextRaw.push("$");
+    if (step === "$" || step === "..") {
+      nextRaw.push(step);
       continue;
     }
     const pt = th.route[wpIdx++];
@@ -885,4 +910,4 @@ export function compactifyEdgeRoute(
   return updateEdge(spec, edgeIndex, { rawRoute: nextRaw });
 }
 
-export type { BadgePos, InfoPill, LabelStyle, TextAnchor, VisualState };
+export type { BadgePos, CompassPos, Indicator, InfoPill, LabelStyle, TextAnchor, VisualState };

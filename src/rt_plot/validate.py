@@ -14,14 +14,16 @@ from rt_plot.lattice import (
     segments_intersect,
 )
 from rt_plot.layout import COMPASS_VECS, ComputedLayout, LabelLayout, compute_layout
-from rt_plot.model import InfoPill, MapSpec, effective_tokens
+from rt_plot.model import Indicator, MapSpec, effective_tokens
 from rt_plot.tokens import Tokens
 
 VALID_NODE_STYLES = ("normal", "hub", "deprecated", "missing")
 VALID_STATES = ("normal", "dimmed", "highlighted")
-VALID_BADGE_POS = ("corner", "top")
-VALID_LABEL_STYLES = ("halo", "pill")
-VALID_INFO_PILL_TONES = frozenset({"muted", "ink", "ok", "warn", "danger"})
+VALID_COMPASS_POS = tuple(COMPASS_VECS.keys())
+VALID_BADGE_POS = VALID_COMPASS_POS
+VALID_LABEL_STYLES = ("normal", "pill")
+VALID_INDICATOR_TONES = frozenset({"muted", "ink", "ok", "warn", "danger"})
+VALID_INFO_PILL_TONES = VALID_INDICATOR_TONES
 
 
 @dataclass(frozen=True)
@@ -102,21 +104,29 @@ def validate_map(
             issues.append(
                 ValidationIssue("error", "semantic", f"Station {nid!r} has invalid label.pos {st.label_pos!r}.")
             )
-        if isinstance(st.info_pill, InfoPill):
-            if not st.info_pill.icon:
+        if isinstance(st.indicator, Indicator):
+            if not st.indicator.icon:
                 issues.append(
-                    ValidationIssue("error", "semantic", f"Station {nid!r} info_pill requires a non-empty icon.")
+                    ValidationIssue("error", "semantic", f"Station {nid!r} indicator requires a non-empty icon.")
+                )
+            if st.indicator.pos not in VALID_COMPASS_POS:
+                issues.append(
+                    ValidationIssue(
+                        "error",
+                        "semantic",
+                        f"Station {nid!r} has invalid indicator.pos {st.indicator.pos!r}.",
+                    )
                 )
             if (
-                st.info_pill.tone is not None
-                and st.info_pill.tone not in VALID_INFO_PILL_TONES
-                and st.info_pill.tone not in eff_tokens.families
+                st.indicator.tone is not None
+                and st.indicator.tone not in VALID_INDICATOR_TONES
+                and st.indicator.tone not in eff_tokens.families
             ):
                 issues.append(
                     ValidationIssue(
                         "error",
                         "semantic",
-                        f"Station {nid!r} has invalid info_pill.tone {st.info_pill.tone!r}.",
+                        f"Station {nid!r} has invalid indicator.tone {st.indicator.tone!r}.",
                     )
                 )
 
@@ -245,6 +255,9 @@ def validate_map(
     for bl in layout.bundle_labels:
         owned = set(bl.thread_indices) if bl.label.style == "pill" else set()
         label_entries.append(("bundle", bl.id, bl.label, owned))
+    for zn_l in layout.zones:
+        if zn_l.label is not None and zn_l.label.style == "split_pill":
+            label_entries.append(("zone", str(zn_l.spec.get("id", "")), zn_l.label, set()))
 
     for kind, owner_id, lbl, _owned in label_entries:
         for nid, sl in layout.stations.items():

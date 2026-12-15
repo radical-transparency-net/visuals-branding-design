@@ -106,6 +106,11 @@ export interface BundleOverride {
   dy: number;
 }
 
+export interface InfoPill {
+  icon: string;
+  tone: string | null;
+}
+
 export interface Station {
   id: string;
   col: number;
@@ -115,6 +120,7 @@ export interface Station {
   state: VisualState;
   badge: string | null;
   badgePos: BadgePos;
+  infoPill: InfoPill | false | null;
   label: string;
   labelPos: string | null;
   labelOffsetXY: [LengthValue, LengthValue] | null;
@@ -211,6 +217,9 @@ export interface StationLayout {
   label: LabelLayout | null;
   badgePos: BadgePos;
   missingBadgeCenter: Point | null;
+  infoPillCenter: Point | null;
+  infoPillIcon: string | null;
+  infoPillTone: string | null;
 }
 
 export interface ChevronLayout {
@@ -248,6 +257,7 @@ export interface ZoneLayout {
   points: Point[];
   bounds: [number, number, number, number] | null;
   label: LabelLayout | null;
+  edgeMap?: Record<string, [Point, Point]> | null;
 }
 
 export interface ComputedLayout {

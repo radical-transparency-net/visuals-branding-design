@@ -41,6 +41,14 @@ function serializeStation(st: Station): Record<string, unknown> {
   if (st.badge !== null) {
     out.badge = st.badgePos === "corner" ? st.badge : { text: st.badge, pos: st.badgePos };
   }
+  if (st.infoPill === false) {
+    out.info_pill = false;
+  } else if (st.infoPill !== null) {
+    out.info_pill =
+      st.infoPill.tone === null
+        ? st.infoPill.icon
+        : { icon: st.infoPill.icon, tone: st.infoPill.tone };
+  }
 
   if (st.label) {
     const isSimple =
@@ -90,6 +98,7 @@ function serializeZone(zn: Zone): Record<string, unknown> {
     if ("label_style" in raw) lbl.style = raw.label_style;
     if ("label_edge" in raw) lbl.edge = raw.label_edge;
     if ("label_side" in raw) lbl.side = raw.label_side;
+    if ("label_pos" in raw) lbl.pos = raw.label_pos;
     if ("label_t" in raw) lbl.at = raw.label_t;
     if ("label_offset" in raw) lbl.offset = raw.label_offset;
     if (typeof raw.label_anchor === "string" && raw.label_anchor in ANCHOR_TO_ALIGN) {

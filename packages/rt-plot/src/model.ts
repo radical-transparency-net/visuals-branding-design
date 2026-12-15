@@ -6,6 +6,7 @@ import type {
   BadgePos,
   BundleOverride,
   CustomFamilyInput,
+  InfoPill,
   LabelStyle,
   LayoutConfig,
   LengthValue,
@@ -107,6 +108,20 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
     badge = String(badgeRaw);
   }
 
+  const ipRaw = nd.info_pill;
+  let infoPill: InfoPill | false | null = null;
+  if (ipRaw === false) {
+    infoPill = false;
+  } else if (typeof ipRaw === "object" && ipRaw !== null && !Array.isArray(ipRaw)) {
+    const ipObj = ipRaw as Record<string, unknown>;
+    const iconVal = String(ipObj.icon ?? "").trim();
+    const toneRaw = ipObj.tone;
+    const toneVal = toneRaw != null && String(toneRaw).trim() ? String(toneRaw).trim() : null;
+    infoPill = { icon: iconVal, tone: toneVal };
+  } else if (typeof ipRaw === "string" && ipRaw.trim()) {
+    infoPill = { icon: ipRaw.trim(), tone: null };
+  }
+
   const lblRaw = nd.label;
   let label = "";
   let labelPos: string | null = "N";
@@ -159,6 +174,7 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
     state,
     badge,
     badgePos,
+    infoPill,
     label,
     labelPos,
     labelOffsetXY,
@@ -549,6 +565,7 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
       if (ld.style != null) zraw.label_style = String(ld.style);
       if ("edge" in ld) zraw.label_edge = ld.edge;
       if ("side" in ld) zraw.label_side = ld.side;
+      if ("pos" in ld) zraw.label_pos = ld.pos;
       if ("at" in ld) zraw.label_t = ld.at;
       if ("offset" in ld) zraw.label_offset = ld.offset;
       if (typeof ld.align === "string" && ld.align in ALIGN_TO_ANCHOR) {

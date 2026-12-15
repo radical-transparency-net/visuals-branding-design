@@ -400,6 +400,63 @@ function renderThreadsLayer(
   return groups.join("");
 }
 
+function resolveInfoPillColor(tone: string | null, tokens: Tokens, theme: ThemeMode): string {
+  const surf = tokens.surfaces[theme]!;
+  if (tone === "muted") return surf.missingRim;
+  if (tone === "ink") return surf.ink;
+  if (tone === "ok") return familyColor(tokens.families.identity!, theme);
+  if (tone === "warn") return familyColor(tokens.families.structure!, theme);
+  if (tone === "danger") return familyColor(tokens.families.deprecated!, theme);
+  if (tone && tone in tokens.families) return familyColor(tokens.families[tone]!, theme);
+  return surf.ink;
+}
+
+function renderInfoPillGlyph(icon: string, mx: number, my: number, fgHex: string): string {
+  const key = icon.trim().toLowerCase();
+  if (key === "check" || key === "✓") {
+    return (
+      `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
+      `<path d="M -2.7 0.2 L -0.7 2.3 L 2.9 -2.1" fill="none" stroke="${fgHex}" ` +
+      `stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>`
+    );
+  }
+  if (key === "x" || key === "×" || key === "error") {
+    return (
+      `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
+      `<path d="M -2.2 -2.2 L 2.2 2.2 M 2.2 -2.2 L -2.2 2.2" fill="none" stroke="${fgHex}" ` +
+      `stroke-width="1.65" stroke-linecap="round"/></g>`
+    );
+  }
+  if (key === "lock") {
+    return (
+      `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
+      `<path d="M -1.8 -0.4 V -1.7 A 1.8 1.8 0 0 1 1.8 -1.7 V -0.4" fill="none" stroke="${fgHex}" ` +
+      `stroke-width="1.25" stroke-linecap="round"/>` +
+      `<rect x="-2.6" y="-0.4" width="5.2" height="3.8" rx="0.9" fill="${fgHex}"/></g>`
+    );
+  }
+  if (key === "clock") {
+    return (
+      `<g transform="translate(${fmt(mx)}, ${fmt(my)})">` +
+      `<circle cx="0" cy="0" r="3.2" fill="none" stroke="${fgHex}" stroke-width="1.2"/>` +
+      `<path d="M 0 -1.8 V 0.2 L 1.4 1.1" fill="none" stroke="${fgHex}" ` +
+      `stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+    );
+  }
+
+  let disp: string;
+  if (key === "info") disp = "i";
+  else if (key === "question") disp = "?";
+  else if (key === "warn" || key === "warning") disp = "!";
+  else disp = icon.trim().slice(0, 2);
+
+  const fsAttr = disp.length >= 2 ? ' style="font-size: 7.2px;"' : "";
+  return (
+    `<text class="missing-q-text" x="${fmt(mx)}" y="${fmt(my)}" ` +
+    `dominant-baseline="central"${fsAttr}>${escapeXml(disp)}</text>`
+  );
+}
+
 function renderStationsLayer(
   layout: ComputedLayout,
   tokens: Tokens,
@@ -456,7 +513,17 @@ function renderStationsLayer(
       );
     }
 
-    if (st.style === "missing" && sl.missingBadgeCenter !== null) {
+    if (sl.infoPillCenter !== null && sl.infoPillIcon !== null) {
+      const [mx, my] = sl.infoPillCenter;
+      const bgHex = resolveInfoPillColor(sl.infoPillTone, tokens, theme);
+      const glyph = renderInfoPillGlyph(sl.infoPillIcon, mx, my, surf.nodeFill);
+      parts.push(
+        `<g class="station-info-pill" data-icon="${escapeXml(sl.infoPillIcon)}" ` +
+          `data-tone="${escapeXml(sl.infoPillTone ?? "")}">` +
+          `<circle cx="${fmt(mx)}" cy="${fmt(my)}" r="6.5" fill="${bgHex}"/>` +
+          `${glyph}</g>`,
+      );
+    } else if (st.style === "missing" && sl.missingBadgeCenter !== null) {
       const [mx, my] = sl.missingBadgeCenter;
       parts.push(
         `<circle class="missing-q-bg" cx="${fmt(mx)}" cy="${fmt(my)}" r="6.2"/>` +

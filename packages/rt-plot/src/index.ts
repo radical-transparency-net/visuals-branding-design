@@ -35,5 +35,12 @@ export { renderLegendSvg } from "./renderLegend.js";
 export { buildBackdropMesh, renderChevron, renderMapSvg, renderThemeCss } from "./renderSvg.js";
 export { mapSpecToObject, serializeMapYaml } from "./serialize.js";
 export { DEFAULT_TOKENS, defaultStyleForFamily, familyColor, mergeTokens, parseTokens, resolveFamily } from "./tokens.js";
-export { VALID_BADGE_POS, VALID_LABEL_STYLES, VALID_NODE_STYLES, VALID_STATES, validateMap } from "./validate.js";
+export {
+  VALID_BADGE_POS,
+  VALID_INFO_PILL_TONES,
+  VALID_LABEL_STYLES,
+  VALID_NODE_STYLES,
+  VALID_STATES,
+  validateMap,
+} from "./validate.js";
 export type * from "./types.js";

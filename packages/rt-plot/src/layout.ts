@@ -161,7 +161,9 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
   const gridStationOuterR: Record<string, number> = {};
   const gridStationInnerR: Record<string, number> = {};
   const gridBadges: Record<string, [number, number, number, number] | null> = {};
+  const gridBadgePos: Record<string, "corner" | "top"> = {};
   const gridMissingBadges: Record<string, Point | null> = {};
+  const gridInfoPills: Record<string, [Point, string, string] | null> = {};
   const gridStationLabels: Record<string, LabelLayout | null> = {};
 
   const fullXs: number[] = [];
@@ -181,9 +183,13 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       fullYs.push(vy);
     }
 
+    const hasExplicitPill = st.infoPill !== null && st.infoPill !== false;
+    const effBadgePos = hasExplicitPill && st.badgePos === "corner" ? "top" : st.badgePos;
+    gridBadgePos[nid] = effBadgePos;
+
     let badgeRect: [number, number, number, number] | null = null;
     if (st.badge) {
-      if (st.badgePos === "top") {
+      if (effBadgePos === "top") {
         const bx = px;
         const by = py - outerR - 1.5;
         const bw = Math.max(24.0, 6.2 * st.badge.length + 10.0);
@@ -203,7 +209,17 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
     gridBadges[nid] = badgeRect;
 
     let missingC: Point | null = null;
-    if (st.style === "missing" && !(st.badge && st.badgePos === "corner")) {
+    let infoPillData: [Point, string, string] | null = null;
+    if (st.infoPill === false) {
+      missingC = null;
+    } else if (st.infoPill !== null) {
+      const mx = px + innerR * 0.72;
+      const my = py - innerR * 0.72;
+      const tone = st.infoPill.tone || (st.style === "missing" ? "muted" : "ink");
+      infoPillData = [[mx, my], st.infoPill.icon, tone];
+      fullXs.push(mx - 6.5, mx + 6.5);
+      fullYs.push(my - 6.5, my + 6.5);
+    } else if (st.style === "missing" && !(st.badge && effBadgePos === "corner")) {
       const mx = px + innerR * 0.72;
       const my = py - innerR * 0.72;
       missingC = [mx, my];
@@ -211,6 +227,7 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       fullYs.push(my - 6.5, my + 6.5);
     }
     gridMissingBadges[nid] = missingC;
+    gridInfoPills[nid] = infoPillData;
 
     let lblLayout: LabelLayout | null = null;
     if (st.label) {
@@ -380,8 +397,24 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       } else {
         const [x0, y0, zw, zh] = zg.bounds!;
         const lpos = String(zn.label_pos ?? "BL");
+        const lside = String(zn.label_side ?? "inside");
+        const hasCustomRectOffset = "label_offset" in zn || lside === "outside";
         const lx = lpos.includes("L") ? x0 + 12.0 : x0 + zw - 12.0;
-        const ly = lpos.includes("T") ? y0 + 15.0 : y0 + zh - 12.0;
+        let ly: number;
+        if (hasCustomRectOffset) {
+          const defaultRectOff = 12.0 * textScale;
+          const roff =
+            "label_offset" in zn && zn.label_offset !== undefined
+              ? parseLength(zn.label_offset as LengthValue, dxCell)
+              : defaultRectOff;
+          if (lside === "outside") {
+            ly = lpos.includes("T") ? y0 - roff : y0 + zh + roff;
+          } else {
+            ly = lpos.includes("T") ? y0 + roff : y0 + zh - roff;
+          }
+        } else {
+          ly = lpos.includes("T") ? y0 + 15.0 : y0 + zh - 12.0;
+        }
         const anc: TextAnchor = lpos.includes("L") ? "start" : "end";
         if (zLstyle === "split_pill" && zBadge) {
           const bw = zBadge.length * zoneCharW + 12.0 * textScale;
@@ -820,12 +853,20 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       const [sx, sy] = shiftPt([x0, y0]);
       bounds = [sx, sy, zw, zh];
     }
+    let edgeMapC: Record<string, [Point, Point]> | null = null;
+    if (zg.shape === "poly" && zg.edgeMap) {
+      edgeMapC = {};
+      for (const [k, [p0, p1]] of Object.entries(zg.edgeMap)) {
+        edgeMapC[k] = [shiftPt(p0), shiftPt(p1)];
+      }
+    }
     return {
       spec: zg.spec,
       shape: zg.shape,
       points: cpts,
       bounds,
       label: shiftLabel(gridZoneLabels[i] ?? null, originX, originY),
+      edgeMap: edgeMapC,
     };
   });
 
@@ -838,6 +879,8 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       : null;
     const mbc = gridMissingBadges[nid] ?? null;
     const shiftedMbc = mbc ? shiftPt(mbc) : null;
+    const ipData = gridInfoPills[nid] ?? null;
+    const shiftedIpc = ipData ? shiftPt(ipData[0]) : null;
     stationsOut[nid] = {
       station: st,
       cx,
@@ -846,8 +889,11 @@ export function computeLayout(spec: MapSpec, tokens: Tokens = DEFAULT_TOKENS): C
       outerR: gridStationOuterR[nid]!,
       badgeRect: shiftedBrect,
       label: shiftLabel(gridStationLabels[nid] ?? null, originX, originY),
-      badgePos: st.badgePos,
+      badgePos: gridBadgePos[nid] ?? st.badgePos,
       missingBadgeCenter: shiftedMbc,
+      infoPillCenter: shiftedIpc,
+      infoPillIcon: ipData ? ipData[1] : null,
+      infoPillTone: ipData ? ipData[2] : null,
     };
   }
 

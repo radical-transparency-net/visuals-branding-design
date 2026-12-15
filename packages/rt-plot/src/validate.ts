@@ -15,6 +15,7 @@ export const VALID_NODE_STYLES = new Set(["normal", "hub", "deprecated", "missin
 export const VALID_STATES = new Set(["normal", "dimmed", "highlighted"]);
 export const VALID_BADGE_POS = new Set(["corner", "top"]);
 export const VALID_LABEL_STYLES = new Set(["halo", "pill"]);
+export const VALID_INFO_PILL_TONES = new Set(["muted", "ink", "ok", "warn", "danger"]);
 
 export function validateMap(
   spec: MapSpec,
@@ -74,6 +75,26 @@ export function validateMap(
         code: "semantic",
         message: `Station ${JSON.stringify(nid)} has invalid label.pos ${JSON.stringify(st.labelPos)}.`,
       });
+    }
+    if (st.infoPill !== null && st.infoPill !== false) {
+      if (!st.infoPill.icon) {
+        issues.push({
+          severity: "error",
+          code: "semantic",
+          message: `Station ${JSON.stringify(nid)} info_pill requires a non-empty icon.`,
+        });
+      }
+      if (
+        st.infoPill.tone !== null &&
+        !VALID_INFO_PILL_TONES.has(st.infoPill.tone) &&
+        !(st.infoPill.tone in effTokens.families)
+      ) {
+        issues.push({
+          severity: "error",
+          code: "semantic",
+          message: `Station ${JSON.stringify(nid)} has invalid info_pill.tone ${JSON.stringify(st.infoPill.tone)}.`,
+        });
+      }
     }
   }
 

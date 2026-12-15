@@ -191,4 +191,54 @@ edges:
     assert.equal(parsed.spec.id, "mermaid-demo");
     assert.equal(parsed.theme, "dark");
   });
+
+  it("supports station info_pill (shorthand, object, false suppression) and zone edgeMap", () => {
+    const yamlText = `
+schema: rt-linkmap/v1
+id: info-pill-ts
+title: Info Pill TS
+zones:
+  zpoly:
+    shape: hex_hull
+    nodes: [s_info, s_check]
+    label: { badge: "Z1", text: "Zone", style: split_pill, edge: E, side: outside }
+nodes:
+  s_info: { at: [1, 1], type: resource, info_pill: i }
+  s_check: { at: [4, 1], type: profile, info_pill: { icon: check, tone: ok } }
+  s_hide: { at: [7, 1], type: pid?, info_pill: false }
+  s_x: { at: [1, 3], type: api, info_pill: { icon: x, tone: danger } }
+edges: {}
+`;
+    const spec = parseMapYaml(yamlText);
+    const report = validateMap(spec);
+    assert.equal(report.strictOk, true, JSON.stringify(report.issues));
+    assert.ok(report.layout);
+
+    assert.ok(report.layout.zones[0]!.edgeMap);
+    assert.ok("E" in report.layout.zones[0]!.edgeMap!);
+
+    assert.ok(report.layout.stations.s_info!.infoPillCenter);
+    assert.equal(report.layout.stations.s_check!.infoPillTone, "ok");
+    assert.equal(report.layout.stations.s_hide!.infoPillCenter, null);
+    assert.equal(report.layout.stations.s_hide!.missingBadgeCenter, null);
+
+    const svg = renderMapSvg(spec, { theme: "dark", layout: report.layout });
+    assert.match(svg, /data-icon="i"/);
+    assert.match(svg, /data-icon="check"/);
+    assert.match(svg, /data-icon="x"/);
+    assert.doesNotMatch(svg, /class="missing-q-bg"/);
+
+    const roundTrip = parseMapYaml(serializeMapYaml(spec));
+    assert.equal(roundTrip.stations.s_hide!.infoPill, false);
+    assert.deepEqual(roundTrip.stations.s_check!.infoPill, { icon: "check", tone: "ok" });
+
+    const bad = parseMapObject({
+      id: "bad-tone",
+      title: "Bad Tone",
+      nodes: { a: { at: [0, 0], type: "resource", info_pill: { icon: "i", tone: "invalid_tone" } } },
+      edges: {},
+    });
+    const badRep = validateMap(bad);
+    assert.equal(badRep.ok, false);
+  });
 });

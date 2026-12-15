@@ -2,6 +2,7 @@ import {
   DEFAULT_ICONS,
   DEFAULT_TOKENS,
   effectiveTokens,
+  parseLength,
   type Anchor,
   type ComputedLayout,
   type LabelStyle,
@@ -37,19 +38,33 @@ import {
   upsertBundleOverride,
   upsertCustomFamily,
 } from "../core/mutations.js";
+import { defaultZoneLabelOffsetPx } from "../core/zoneLabelMath.js";
 import type { Selection } from "../types/selection.js";
+
+interface CommitOptions {
+  coalesceKey?: string;
+}
 
 interface InspectorProps {
   spec: MapSpec;
   layout: ComputedLayout;
   selection: Selection;
   onSelect: (sel: Selection) => void;
-  onCommitSpec: (spec: MapSpec) => void;
+  onCommitSpec: (spec: MapSpec, opts?: CommitOptions) => void;
 }
 
 const NODE_TYPE_KEYS = Object.keys(DEFAULT_TOKENS.nodeTypes);
 const COMPASS_LIST = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 const HEX_EDGES = ["E", "SE", "SW", "W", "NW", "NE"] as const;
+const INFO_PILL_PRESETS: Array<{ icon: string; label: string; glyph: string }> = [
+  { icon: "i", label: "Info (i)", glyph: "i" },
+  { icon: "?", label: "Question (?)", glyph: "?" },
+  { icon: "!", label: "Warning (!)", glyph: "!" },
+  { icon: "check", label: "Verified (check)", glyph: "✓" },
+  { icon: "x", label: "Error (x)", glyph: "×" },
+  { icon: "lock", label: "Locked (lock)", glyph: "🔒" },
+  { icon: "clock", label: "Pending (clock)", glyph: "◷" },
+];
 const EDGE_TYPE_PRESETS = [
   "rel/profile",
   "rel/type",
@@ -78,13 +93,17 @@ const EDGE_TYPE_PRESETS = [
 ];
 
 function CommitTextInput({
+  id,
   value,
   onCommit,
   placeholder,
+  maxLength,
 }: {
+  id?: string;
   value: string;
   onCommit: (next: string) => void;
   placeholder?: string;
+  maxLength?: number;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => {
@@ -93,9 +112,11 @@ function CommitTextInput({
 
   return (
     <input
+      id={id}
       type="text"
       value={draft}
       placeholder={placeholder}
+      maxLength={maxLength}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
         if (draft !== value) onCommit(draft);
@@ -139,6 +160,7 @@ export function Inspector(props: InspectorProps) {
               ))}
             </div>
             <button
+              type="button"
               className="btn primary"
               onClick={() => {
                 const res = addZone(spec, { shape: "hex_hull", nodes: selectedIds });
@@ -149,6 +171,7 @@ export function Inspector(props: InspectorProps) {
               Wrap in hex_hull Zone
             </button>
             <button
+              type="button"
               className="btn danger"
               onClick={() => {
                 let next = spec;
@@ -168,11 +191,16 @@ export function Inspector(props: InspectorProps) {
   // 2. Single Station Inspector
   if (selection?.kind === "station" && spec.stations[selection.id]) {
     const st = spec.stations[selection.id]!;
+    const activeInfoPillIcon =
+      st.infoPill !== null && st.infoPill !== false ? st.infoPill.icon : null;
+    const activeInfoPillTone =
+      st.infoPill !== null && st.infoPill !== false ? st.infoPill.tone ?? "" : "";
+
     return (
       <aside className="pane-right" aria-label="Station Inspector">
         <div className="pane-header">
           <span className="pane-title">Station: {st.id}</span>
-          <button className="btn" onClick={() => props.onSelect(null)}>
+          <button type="button" className="btn" onClick={() => props.onSelect(null)}>
             Done
           </button>
         </div>
@@ -180,8 +208,9 @@ export function Inspector(props: InspectorProps) {
           <div className="insp-section">
             <h4>Identity &amp; Lattice</h4>
             <div className="field">
-              <label>Station ID</label>
+              <label htmlFor="st-id">Station ID</label>
               <CommitTextInput
+                id="st-id"
                 value={st.id}
                 onCommit={(nextId) => {
                   const renamed = renameStation(spec, st.id, nextId);
@@ -194,24 +223,30 @@ export function Inspector(props: InspectorProps) {
             </div>
             <div className="field-row">
               <div className="field">
-                <label>Col (X)</label>
+                <label htmlFor="st-col">Col (X)</label>
                 <input
+                  id="st-col"
                   type="number"
                   step={1}
                   value={st.col}
                   onChange={(e) =>
-                    props.onCommitSpec(updateStation(spec, st.id, { col: Number(e.target.value) }))
+                    props.onCommitSpec(updateStation(spec, st.id, { col: Number(e.target.value) }), {
+                      coalesceKey: `st-pos-${st.id}`,
+                    })
                   }
                 />
               </div>
               <div className="field">
-                <label>Row (Y)</label>
+                <label htmlFor="st-row">Row (Y)</label>
                 <input
+                  id="st-row"
                   type="number"
                   step={1}
                   value={st.row}
                   onChange={(e) =>
-                    props.onCommitSpec(updateStation(spec, st.id, { row: Number(e.target.value) }))
+                    props.onCommitSpec(updateStation(spec, st.id, { row: Number(e.target.value) }), {
+                      coalesceKey: `st-pos-${st.id}`,
+                    })
                   }
                 />
               </div>
@@ -220,15 +255,17 @@ export function Inspector(props: InspectorProps) {
 
           <div className="insp-section">
             <h4>Resource Type ({st.nodeType})</h4>
-            <div className="icon-grid">
+            <div className="icon-grid" role="group" aria-label="Resource type">
               {NODE_TYPE_KEYS.map((nt) => (
                 <button
                   key={nt}
+                  type="button"
                   className={`icon-btn ${st.nodeType === nt ? "active" : ""}`}
+                  aria-pressed={st.nodeType === nt}
                   title={DEFAULT_TOKENS.nodeTypes[nt]?.label ?? nt}
                   onClick={() => props.onCommitSpec(updateStation(spec, st.id, { nodeType: nt }))}
                 >
-                  <svg width="20" height="20" viewBox="-10 -10 20 20">
+                  <svg width="20" height="20" viewBox="-10 -10 20 20" aria-hidden="true">
                     <g
                       style={{ stroke: "currentColor", fill: "currentColor" }}
                       dangerouslySetInnerHTML={{
@@ -238,14 +275,15 @@ export function Inspector(props: InspectorProps) {
                       }}
                     />
                   </svg>
-                  <span>{nt.slice(0, 6)}</span>
+                  <span>{nt}</span>
                 </button>
               ))}
             </div>
             <div className="field-row">
               <div className="field">
-                <label>Modifier Style</label>
+                <label htmlFor="st-style">Modifier Style</label>
                 <select
+                  id="st-style"
                   value={st.style}
                   onChange={(e) =>
                     props.onCommitSpec(updateStation(spec, st.id, { style: e.target.value as StationStyle }))
@@ -258,8 +296,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Visual State</label>
+                <label htmlFor="st-state">Visual State</label>
                 <select
+                  id="st-state"
                   value={st.state}
                   onChange={(e) =>
                     props.onCommitSpec(updateStation(spec, st.id, { state: e.target.value as VisualState }))
@@ -274,24 +313,144 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <div className="insp-section">
-            <h4>Badge &amp; Label</h4>
+            <h4>Top-Right Info Pill (`info_pill`)</h4>
+            <div className="info-pill-grid" role="group" aria-label="Info pill icon presets">
+              <button
+                type="button"
+                className={`info-pill-btn ${st.infoPill === null ? "active" : ""}`}
+                aria-pressed={st.infoPill === null}
+                title={st.style === "missing" ? "Auto (? on missing)" : "None (auto)"}
+                onClick={() => props.onCommitSpec(updateStation(spec, st.id, { infoPill: null }))}
+              >
+                {st.style === "missing" ? "Auto ?" : "None"}
+              </button>
+              {(st.style === "missing" || st.infoPill === false) && (
+                <button
+                  type="button"
+                  className={`info-pill-btn ${st.infoPill === false ? "active" : ""}`}
+                  aria-pressed={st.infoPill === false}
+                  title="Hide default missing '?' pill (info_pill: false)"
+                  onClick={() => props.onCommitSpec(updateStation(spec, st.id, { infoPill: false }))}
+                >
+                  Hide
+                </button>
+              )}
+              {INFO_PILL_PRESETS.map((p) => {
+                const active = activeInfoPillIcon === p.icon;
+                return (
+                  <button
+                    key={p.icon}
+                    type="button"
+                    className={`info-pill-btn ${active ? "active" : ""}`}
+                    aria-pressed={active}
+                    aria-label={p.label}
+                    title={p.label}
+                    onClick={() =>
+                      props.onCommitSpec(
+                        updateStation(spec, st.id, {
+                          infoPill: { icon: p.icon, tone: activeInfoPillTone || null },
+                        }),
+                      )
+                    }
+                  >
+                    {p.glyph}
+                  </button>
+                );
+              })}
+            </div>
             <div className="field-row">
               <div className="field">
-                <label>Badge Text</label>
+                <label htmlFor="st-ip-custom">Custom Symbol (1-2 chars)</label>
                 <input
+                  id="st-ip-custom"
+                  type="text"
+                  maxLength={8}
+                  placeholder="e.g. i, v2, 1"
+                  value={activeInfoPillIcon ?? ""}
+                  onChange={(e) => {
+                    const icon = e.target.value.trim();
+                    props.onCommitSpec(
+                      updateStation(spec, st.id, {
+                        infoPill: icon ? { icon, tone: activeInfoPillTone || null } : null,
+                      }),
+                      { coalesceKey: `st-ip-${st.id}` },
+                    );
+                  }}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="st-ip-tone">Pill Tone</label>
+                <select
+                  id="st-ip-tone"
+                  disabled={st.infoPill === null || st.infoPill === false}
+                  value={activeInfoPillTone}
+                  onChange={(e) => {
+                    if (!activeInfoPillIcon) return;
+                    props.onCommitSpec(
+                      updateStation(spec, st.id, {
+                        infoPill: {
+                          icon: activeInfoPillIcon,
+                          tone: e.target.value || null,
+                        },
+                      }),
+                    );
+                  }}
+                >
+                  <option value="">auto ({st.style === "missing" ? "muted" : "ink"})</option>
+                  <option value="ink">ink (primary)</option>
+                  <option value="muted">muted</option>
+                  <option value="ok">ok (green)</option>
+                  <option value="warn">warn (amber)</option>
+                  <option value="danger">danger (red)</option>
+                  {familyKeys.map((fk) => (
+                    <option key={fk} value={fk}>
+                      family: {fk}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="insp-section">
+            <h4>
+              Badge &amp; Label
+              <button
+                type="button"
+                className={`btn ${selection.labelActive ? "active" : ""}`}
+                aria-pressed={Boolean(selection.labelActive)}
+                onClick={() =>
+                  props.onSelect({
+                    kind: "station",
+                    id: st.id,
+                    labelActive: !selection.labelActive,
+                  })
+                }
+                title="Show 8 compass ghosts on canvas"
+              >
+                {selection.labelActive ? "Hide Ghosts" : "Place on Canvas"}
+              </button>
+            </h4>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="st-badge-text">Badge Text</label>
+                <input
+                  id="st-badge-text"
                   type="text"
                   value={st.badge ?? ""}
                   placeholder="none"
                   onChange={(e) =>
                     props.onCommitSpec(
                       updateStation(spec, st.id, { badge: e.target.value ? e.target.value : null }),
+                      { coalesceKey: `st-badge-${st.id}` },
                     )
                   }
                 />
               </div>
               <div className="field">
-                <label>Badge Position</label>
+                <label htmlFor="st-badge-pos">Badge Position</label>
                 <select
+                  id="st-badge-pos"
                   value={st.badgePos}
                   onChange={(e) =>
                     props.onCommitSpec(
@@ -305,16 +464,22 @@ export function Inspector(props: InspectorProps) {
               </div>
             </div>
             <div className="field">
-              <label>Label Text (use Shift+Enter / newline for multi-line)</label>
+              <label htmlFor="st-label-text">Label Text (newline for multi-line)</label>
               <textarea
+                id="st-label-text"
                 value={st.label}
-                onChange={(e) => props.onCommitSpec(updateStation(spec, st.id, { label: e.target.value }))}
+                onChange={(e) =>
+                  props.onCommitSpec(updateStation(spec, st.id, { label: e.target.value }), {
+                    coalesceKey: `st-lbl-${st.id}`,
+                  })
+                }
               />
             </div>
             <div className="field-row">
               <div className="field">
-                <label>Compass Pos</label>
+                <label htmlFor="st-label-pos">Compass Pos</label>
                 <select
+                  id="st-label-pos"
                   value={st.labelPos ?? "N"}
                   onChange={(e) =>
                     props.onCommitSpec(
@@ -330,8 +495,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Label Style</label>
+                <label htmlFor="st-label-style">Label Style</label>
                 <select
+                  id="st-label-style"
                   value={st.labelStyle}
                   onChange={(e) =>
                     props.onCommitSpec(
@@ -346,8 +512,9 @@ export function Inspector(props: InspectorProps) {
             </div>
             <div className="field-row">
               <div className="field">
-                <label>Align</label>
+                <label htmlFor="st-label-align">Align</label>
                 <select
+                  id="st-label-align"
                   value={st.labelAnchor ?? ""}
                   onChange={(e) =>
                     props.onCommitSpec(
@@ -364,8 +531,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Max Chars</label>
+                <label htmlFor="st-label-max">Max Chars</label>
                 <input
+                  id="st-label-max"
                   type="number"
                   min={4}
                   placeholder="none"
@@ -383,6 +551,7 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <button
+            type="button"
             className="btn danger"
             onClick={() => {
               props.onCommitSpec(deleteStation(spec, st.id));
@@ -406,7 +575,7 @@ export function Inspector(props: InspectorProps) {
       <aside className="pane-right" aria-label="Edge Inspector">
         <div className="pane-header">
           <span className="pane-title">Edge #{th.index}</span>
-          <button className="btn" onClick={() => props.onSelect(null)}>
+          <button type="button" className="btn" onClick={() => props.onSelect(null)}>
             Done
           </button>
         </div>
@@ -415,8 +584,9 @@ export function Inspector(props: InspectorProps) {
             <h4>Endpoints &amp; Semantics</h4>
             <div className="field-row">
               <div className="field">
-                <label>Source</label>
+                <label htmlFor="edge-src">Source</label>
                 <select
+                  id="edge-src"
                   value={th.src}
                   onChange={(e) => props.onCommitSpec(updateEdge(spec, th.index, { src: e.target.value }))}
                 >
@@ -428,8 +598,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Target</label>
+                <label htmlFor="edge-tgt">Target</label>
                 <select
+                  id="edge-tgt"
                   value={th.tgt}
                   onChange={(e) => props.onCommitSpec(updateEdge(spec, th.index, { tgt: e.target.value }))}
                 >
@@ -443,14 +614,17 @@ export function Inspector(props: InspectorProps) {
             </div>
 
             <div className="field">
-              <label>Edge Type (rel/..., CURIE, or ?/- suffix)</label>
+              <label htmlFor="edge-type">Edge Type (rel/..., CURIE, or ?/- suffix)</label>
               <input
+                id="edge-type"
                 type="text"
                 list="edge-type-presets"
                 value={th.rawType}
                 onChange={(e) => {
                   try {
-                    props.onCommitSpec(updateEdge(spec, th.index, { rawType: e.target.value }));
+                    props.onCommitSpec(updateEdge(spec, th.index, { rawType: e.target.value }), {
+                      coalesceKey: `edge-type-${th.index}`,
+                    });
                   } catch {
                     // Wait until valid or family set
                   }
@@ -465,8 +639,9 @@ export function Inspector(props: InspectorProps) {
 
             <div className="field-row">
               <div className="field">
-                <label>Line Style</label>
+                <label htmlFor="edge-style">Line Style</label>
                 <select
+                  id="edge-style"
                   value={th.style}
                   onChange={(e) => props.onCommitSpec(updateEdge(spec, th.index, { style: e.target.value }))}
                 >
@@ -477,8 +652,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Visual State</label>
+                <label htmlFor="edge-state">Visual State</label>
                 <select
+                  id="edge-state"
                   value={th.state}
                   onChange={(e) =>
                     props.onCommitSpec(updateEdge(spec, th.index, { state: e.target.value as VisualState }))
@@ -493,8 +669,9 @@ export function Inspector(props: InspectorProps) {
 
             <div className="field-row">
               <div className="field">
-                <label>Family Override</label>
+                <label htmlFor="edge-family">Family Override</label>
                 <select
+                  id="edge-family"
                   value={th.family}
                   onChange={(e) => props.onCommitSpec(updateEdge(spec, th.index, { family: e.target.value }))}
                 >
@@ -506,14 +683,16 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Params</label>
+                <label htmlFor="edge-params">Params</label>
                 <input
+                  id="edge-params"
                   type="text"
                   value={th.params ?? ""}
                   placeholder="e.g. type=text/html"
                   onChange={(e) =>
                     props.onCommitSpec(
                       updateEdge(spec, th.index, { params: e.target.value || null }),
+                      { coalesceKey: `edge-params-${th.index}` },
                     )
                   }
                 />
@@ -525,6 +704,7 @@ export function Inspector(props: InspectorProps) {
             <h4>
               Route &amp; Lanes
               <button
+                type="button"
                 className="btn"
                 onClick={() => props.onCommitSpec(compactifyEdgeRoute(spec, th.index, layout.gridR))}
                 title="Convert coordinates to compact compass steps"
@@ -535,22 +715,30 @@ export function Inspector(props: InspectorProps) {
 
             <div className="field-row">
               <div className="field">
-                <label>Lane Start</label>
+                <label htmlFor="edge-lane-start">Lane Start</label>
                 <input
+                  id="edge-lane-start"
                   type="number"
                   step={0.25}
                   value={th.lane}
-                  onChange={(e) => props.onCommitSpec(updateEdge(spec, th.index, { lane: Number(e.target.value) }))}
+                  onChange={(e) =>
+                    props.onCommitSpec(updateEdge(spec, th.index, { lane: Number(e.target.value) }), {
+                      coalesceKey: `edge-lane-${th.index}`,
+                    })
+                  }
                 />
               </div>
               <div className="field">
-                <label>Lane End</label>
+                <label htmlFor="edge-lane-end">Lane End</label>
                 <input
+                  id="edge-lane-end"
                   type="number"
                   step={0.25}
                   value={th.laneEnd ?? th.lane}
                   onChange={(e) =>
-                    props.onCommitSpec(updateEdge(spec, th.index, { laneEnd: Number(e.target.value) }))
+                    props.onCommitSpec(updateEdge(spec, th.index, { laneEnd: Number(e.target.value) }), {
+                      coalesceKey: `edge-lane-end-${th.index}`,
+                    })
                   }
                 />
               </div>
@@ -565,18 +753,19 @@ export function Inspector(props: InspectorProps) {
 
               return (
                 <div key={rIdx} className="route-step-row">
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem", minWidth: 20 }}>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", minWidth: 22 }}>
                     {isDollar ? "$" : `#${curWp}`}
                   </span>
                   <input
                     type="text"
+                    aria-label={isDollar ? "Inline label span marker" : `Route step ${curWp}`}
                     value={stepText}
                     readOnly={isDollar}
                     style={{
                       flex: 1,
                       fontFamily: "var(--font-mono)",
                       fontSize: "0.72rem",
-                      padding: "0.2rem 0.35rem",
+                      padding: "0.22rem 0.35rem",
                       border: "1px solid var(--border)",
                       borderRadius: 4,
                       background: "var(--surface)",
@@ -605,7 +794,9 @@ export function Inspector(props: InspectorProps) {
                   />
                   {!isDollar && !isAnchorRef && (
                     <button
+                      type="button"
                       className="btn"
+                      aria-label={`Promote waypoint ${curWp} to anchor`}
                       title="Promote waypoint to reusable @anchor"
                       onClick={() => {
                         const res = promoteWaypointToAnchor(spec, th.index, curWp);
@@ -616,7 +807,9 @@ export function Inspector(props: InspectorProps) {
                     </button>
                   )}
                   <button
+                    type="button"
                     className="btn danger"
+                    aria-label={`Remove route step ${isDollar ? "$" : curWp}`}
                     title="Remove step"
                     onClick={() => {
                       if (isDollar) {
@@ -635,6 +828,7 @@ export function Inspector(props: InspectorProps) {
             <div className="route-step-row">
               <input
                 type="text"
+                aria-label="New route step"
                 value={newStepStr}
                 placeholder="e.g. 2NE, @anchor, or $"
                 style={{
@@ -650,6 +844,7 @@ export function Inspector(props: InspectorProps) {
                 onChange={(e) => setNewStepStr(e.target.value)}
               />
               <button
+                type="button"
                 className="btn"
                 onClick={() => {
                   const v = newStepStr.trim();
@@ -670,9 +865,27 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <div className="insp-section">
-            <h4>Edge Label &amp; Bundling</h4>
-            <label className="check-row">
+            <h4>
+              Edge Label &amp; Bundling
+              <button
+                type="button"
+                className={`btn ${selection.labelActive ? "active" : ""}`}
+                aria-pressed={Boolean(selection.labelActive)}
+                onClick={() =>
+                  props.onSelect({
+                    kind: "edge",
+                    index: th.index,
+                    labelActive: !selection.labelActive,
+                  })
+                }
+                title="Show span & side ghosts on canvas"
+              >
+                {selection.labelActive ? "Hide Ghosts" : "Place on Canvas"}
+              </button>
+            </h4>
+            <label className="check-row" htmlFor="edge-lbl-suppress">
               <input
+                id="edge-lbl-suppress"
                 type="checkbox"
                 checked={th.label === ""}
                 onChange={(e) =>
@@ -688,17 +901,23 @@ export function Inspector(props: InspectorProps) {
             {th.label !== "" && (
               <>
                 <div className="field">
-                  <label>Text</label>
+                  <label htmlFor="edge-lbl-text">Text</label>
                   <input
+                    id="edge-lbl-text"
                     type="text"
                     value={th.label}
-                    onChange={(e) => props.onCommitSpec(updateEdge(spec, th.index, { label: e.target.value }))}
+                    onChange={(e) =>
+                      props.onCommitSpec(updateEdge(spec, th.index, { label: e.target.value }), {
+                        coalesceKey: `edge-lbl-${th.index}`,
+                      })
+                    }
                   />
                 </div>
                 <div className="field-row">
                   <div className="field">
-                    <label>Style</label>
+                    <label htmlFor="edge-lbl-style">Style</label>
                     <select
+                      id="edge-lbl-style"
                       value={th.labelStyle}
                       onChange={(e) =>
                         props.onCommitSpec(
@@ -711,8 +930,9 @@ export function Inspector(props: InspectorProps) {
                     </select>
                   </div>
                   <div className="field">
-                    <label>Side</label>
+                    <label htmlFor="edge-lbl-side">Side</label>
                     <select
+                      id="edge-lbl-side"
                       value={th.labelSide}
                       onChange={(e) =>
                         props.onCommitSpec(updateEdge(spec, th.index, { labelSide: e.target.value }))
@@ -727,26 +947,31 @@ export function Inspector(props: InspectorProps) {
                 </div>
                 <div className="field-row">
                   <div className="field">
-                    <label>At (0..1)</label>
+                    <label htmlFor="edge-lbl-at">At (0..1)</label>
                     <input
+                      id="edge-lbl-at"
                       type="number"
                       min={0}
                       max={1}
                       step={0.05}
                       value={th.labelAt}
                       onChange={(e) =>
-                        props.onCommitSpec(updateEdge(spec, th.index, { labelAt: Number(e.target.value) }))
+                        props.onCommitSpec(updateEdge(spec, th.index, { labelAt: Number(e.target.value) }), {
+                          coalesceKey: `edge-at-${th.index}`,
+                        })
                       }
                     />
                   </div>
                   <div className="field">
-                    <label>Offset</label>
+                    <label htmlFor="edge-lbl-offset">Offset</label>
                     <input
+                      id="edge-lbl-offset"
                       type="text"
                       value={String(th.labelOffset)}
                       onChange={(e) =>
                         props.onCommitSpec(
                           updateEdge(spec, th.index, { labelOffset: e.target.value as LengthValue }),
+                          { coalesceKey: `edge-off-${th.index}` },
                         )
                       }
                     />
@@ -754,8 +979,9 @@ export function Inspector(props: InspectorProps) {
                 </div>
                 <div className="field-row">
                   <div className="field">
-                    <label>Bundle Group</label>
+                    <label htmlFor="edge-lbl-bundle">Bundle Group</label>
                     <input
+                      id="edge-lbl-bundle"
                       type="text"
                       value={th.labelBundle === null ? "false" : th.labelBundle}
                       placeholder="auto | false | group_id"
@@ -765,13 +991,15 @@ export function Inspector(props: InspectorProps) {
                           updateEdge(spec, th.index, {
                             labelBundle: v === "false" ? null : v || "auto",
                           }),
+                          { coalesceKey: `edge-bundle-${th.index}` },
                         );
                       }}
                     />
                   </div>
                   <div className="field">
-                    <label>Span ($) Index</label>
+                    <label htmlFor="edge-lbl-seg">Span ($) Index</label>
                     <input
+                      id="edge-lbl-seg"
                       type="number"
                       min={0}
                       placeholder="auto"
@@ -788,8 +1016,9 @@ export function Inspector(props: InspectorProps) {
                     />
                   </div>
                 </div>
-                <label className="check-row">
+                <label className="check-row" htmlFor="edge-lbl-rotate">
                   <input
+                    id="edge-lbl-rotate"
                     type="checkbox"
                     checked={th.labelRotate}
                     onChange={(e) =>
@@ -803,6 +1032,7 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <button
+            type="button"
             className="btn danger"
             onClick={() => {
               props.onCommitSpec(deleteEdge(spec, th.index));
@@ -827,7 +1057,7 @@ export function Inspector(props: InspectorProps) {
       <aside className="pane-right" aria-label="Anchor Inspector">
         <div className="pane-header">
           <span className="pane-title">Anchor @{anc.id}</span>
-          <button className="btn" onClick={() => props.onSelect(null)}>
+          <button type="button" className="btn" onClick={() => props.onSelect(null)}>
             Done
           </button>
         </div>
@@ -835,8 +1065,9 @@ export function Inspector(props: InspectorProps) {
           <div className="insp-section">
             <h4>Routing Anchor</h4>
             <div className="field">
-              <label>Anchor ID</label>
+              <label htmlFor="anc-id">Anchor ID</label>
               <CommitTextInput
+                id="anc-id"
                 value={anc.id}
                 onCommit={(nextId) => {
                   const renamed = renameAnchor(spec, anc.id, nextId);
@@ -848,15 +1079,19 @@ export function Inspector(props: InspectorProps) {
               />
             </div>
 
-            <div className="segmented">
+            <div className="segmented" role="group" aria-label="Anchor positioning mode">
               <button
+                type="button"
                 className={!isRel ? "active" : ""}
+                aria-pressed={!isRel}
                 onClick={() => props.onCommitSpec(updateAnchorRaw(spec, anc.id, [anc.col, anc.row]))}
               >
                 Absolute [col, row]
               </button>
               <button
+                type="button"
                 className={isRel ? "active" : ""}
+                aria-pressed={isRel}
                 onClick={() => {
                   const firstSt = stationIds[0];
                   if (firstSt) {
@@ -873,22 +1108,28 @@ export function Inspector(props: InspectorProps) {
             {!isRel ? (
               <div className="field-row">
                 <div className="field">
-                  <label>Col</label>
+                  <label htmlFor="anc-col">Col</label>
                   <input
+                    id="anc-col"
                     type="number"
                     value={anc.col}
                     onChange={(e) =>
-                      props.onCommitSpec(updateAnchorRaw(spec, anc.id, [Number(e.target.value), anc.row]))
+                      props.onCommitSpec(updateAnchorRaw(spec, anc.id, [Number(e.target.value), anc.row]), {
+                        coalesceKey: `anc-pos-${anc.id}`,
+                      })
                     }
                   />
                 </div>
                 <div className="field">
-                  <label>Row</label>
+                  <label htmlFor="anc-row">Row</label>
                   <input
+                    id="anc-row"
                     type="number"
                     value={anc.row}
                     onChange={(e) =>
-                      props.onCommitSpec(updateAnchorRaw(spec, anc.id, [anc.col, Number(e.target.value)]))
+                      props.onCommitSpec(updateAnchorRaw(spec, anc.id, [anc.col, Number(e.target.value)]), {
+                        coalesceKey: `anc-pos-${anc.id}`,
+                      })
                     }
                   />
                 </div>
@@ -897,8 +1138,9 @@ export function Inspector(props: InspectorProps) {
               relObj && (
                 <>
                   <div className="field">
-                    <label>From Station</label>
+                    <label htmlFor="anc-from">From Station</label>
                     <select
+                      id="anc-from"
                       value={relObj.from}
                       onChange={(e) =>
                         props.onCommitSpec(updateAnchorRaw(spec, anc.id, { ...relObj, from: e.target.value }))
@@ -912,8 +1154,9 @@ export function Inspector(props: InspectorProps) {
                     </select>
                   </div>
                   <div className="field">
-                    <label>Steps (comma-separated, e.g. 3NW)</label>
+                    <label htmlFor="anc-steps">Steps (comma-separated, e.g. 3NW)</label>
                     <CommitTextInput
+                      id="anc-steps"
                       value={(relObj.steps ?? (relObj.step ? [relObj.step] : [])).join(", ")}
                       onCommit={(txt) => {
                         const steps = txt
@@ -934,6 +1177,7 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <button
+            type="button"
             className="btn danger"
             onClick={() => {
               props.onCommitSpec(deleteAnchor(spec, anc.id));
@@ -953,12 +1197,23 @@ export function Inspector(props: InspectorProps) {
     const zraw = foundZone.raw;
     const zShape = String(zraw.shape ?? "hex_hull") as "hex_hull" | "hex" | "rect";
     const zNodes = new Set((zraw.nodes as string[] | undefined) ?? []);
+    const zStyle = String(zraw.label_style ?? (zraw.label_badge ? "split_pill" : "text"));
+    const zSide = (String(zraw.label_side ?? "inside") === "outside" ? "outside" : "inside") as "inside" | "outside";
+    const dxCell = Math.sqrt(3) * layout.gridR;
+    const defaultOff = Math.round(
+      defaultZoneLabelOffsetPx(zStyle, zSide, layout.textScale, zShape === "rect" ? "rect" : "poly"),
+    );
+    const curOffPx =
+      zraw.label_offset !== undefined
+        ? Math.round(parseLength(zraw.label_offset as LengthValue, dxCell))
+        : defaultOff;
+    const curAt = Number(zraw.label_t ?? 0.5);
 
     return (
       <aside className="pane-right" aria-label="Zone Inspector">
         <div className="pane-header">
           <span className="pane-title">Zone: {foundZone.id}</span>
-          <button className="btn" onClick={() => props.onSelect(null)}>
+          <button type="button" className="btn" onClick={() => props.onSelect(null)}>
             Done
           </button>
         </div>
@@ -966,14 +1221,15 @@ export function Inspector(props: InspectorProps) {
           <div className="insp-section">
             <h4>Geometry</h4>
             <div className="field">
-              <label>Zone ID</label>
+              <label htmlFor="zone-id">Zone ID</label>
               <CommitTextInput
+                id="zone-id"
                 value={foundZone.id}
                 onCommit={(nextId) => {
                   const renamed = renameZone(spec, foundZone.id, nextId);
                   if (renamed !== spec) {
                     props.onCommitSpec(renamed);
-                    props.onSelect({ kind: "zone", id: nextId.trim() });
+                    props.onSelect({ kind: "zone", id: nextId.trim(), labelActive: selection.labelActive });
                   }
                 }}
               />
@@ -981,8 +1237,9 @@ export function Inspector(props: InspectorProps) {
 
             <div className="field-row">
               <div className="field">
-                <label>Shape</label>
+                <label htmlFor="zone-shape">Shape</label>
                 <select
+                  id="zone-shape"
                   value={zShape}
                   onChange={(e) => {
                     const nextShape = e.target.value as "hex_hull" | "hex" | "rect";
@@ -1023,8 +1280,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Shade Tier</label>
+                <label htmlFor="zone-shade">Shade Tier</label>
                 <select
+                  id="zone-shade"
                   value={Number(zraw.shade ?? 0)}
                   onChange={(e) =>
                     props.onCommitSpec(updateZone(spec, foundZone.id, { shade: Number(e.target.value) }))
@@ -1040,21 +1298,24 @@ export function Inspector(props: InspectorProps) {
             {zShape === "hex_hull" && (
               <>
                 <div className="field">
-                  <label>Padding (`px` or `dx`)</label>
+                  <label htmlFor="zone-pad">Padding (`px` or `dx`)</label>
                   <CommitTextInput
+                    id="zone-pad"
                     value={String(zraw.pad ?? "1dx")}
                     onCommit={(val) => props.onCommitSpec(updateZone(spec, foundZone.id, { pad: val }))}
                   />
                 </div>
                 <div className="field">
                   <label>Enclosed Stations</label>
-                  <div className="chip-list">
+                  <div className="chip-list" role="group" aria-label="Enclosed stations">
                     {stationIds.map((nid) => {
                       const active = zNodes.has(nid);
                       return (
                         <button
                           key={nid}
+                          type="button"
                           className={`chip ${active ? "active" : ""}`}
+                          aria-pressed={active}
                           onClick={() => {
                             const next = new Set(zNodes);
                             if (active) next.delete(nid);
@@ -1078,8 +1339,9 @@ export function Inspector(props: InspectorProps) {
             {zShape === "hex" && (
               <div className="field-row">
                 <div className="field">
-                  <label>Center [c, r]</label>
+                  <label htmlFor="zone-center">Center [c, r]</label>
                   <CommitTextInput
+                    id="zone-center"
                     value={((zraw.center as number[] | undefined) ?? [0, 0]).join(", ")}
                     onCommit={(txt) => {
                       const pts = txt.split(",").map((s) => Number(s.trim()));
@@ -1090,8 +1352,9 @@ export function Inspector(props: InspectorProps) {
                   />
                 </div>
                 <div className="field">
-                  <label>Radius</label>
+                  <label htmlFor="zone-radius">Radius</label>
                   <CommitTextInput
+                    id="zone-radius"
                     value={String(zraw.radius ?? "2dx")}
                     onCommit={(val) => props.onCommitSpec(updateZone(spec, foundZone.id, { radius: val }))}
                   />
@@ -1101,8 +1364,9 @@ export function Inspector(props: InspectorProps) {
 
             {zShape === "rect" && (
               <div className="field">
-                <label>Cells [c0, r0, c1, r1]</label>
+                <label htmlFor="zone-cells">Cells [c0, r0, c1, r1]</label>
                 <CommitTextInput
+                  id="zone-cells"
                   value={((zraw.cells as number[] | undefined) ?? [0, 0, 4, 4]).join(", ")}
                   onCommit={(txt) => {
                     const pts = txt.split(",").map((s) => Number(s.trim()));
@@ -1116,11 +1380,29 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <div className="insp-section">
-            <h4>Tint, State &amp; Header</h4>
+            <h4>
+              Tint, State &amp; Header
+              <button
+                type="button"
+                className={`btn ${selection.labelActive ? "active" : ""}`}
+                aria-pressed={Boolean(selection.labelActive)}
+                onClick={() =>
+                  props.onSelect({
+                    kind: "zone",
+                    id: foundZone.id,
+                    labelActive: !selection.labelActive,
+                  })
+                }
+                title="Show edge×side placement ghosts on canvas"
+              >
+                {selection.labelActive ? "Hide Ghosts" : "Place on Canvas"}
+              </button>
+            </h4>
             <div className="field-row">
               <div className="field">
-                <label>Family Tint</label>
+                <label htmlFor="zone-family">Family Tint</label>
                 <select
+                  id="zone-family"
                   value={String(zraw.family ?? "")}
                   onChange={(e) =>
                     props.onCommitSpec(
@@ -1137,8 +1419,9 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>State</label>
+                <label htmlFor="zone-state">State</label>
                 <select
+                  id="zone-state"
                   value={String(zraw.state ?? "normal")}
                   onChange={(e) => props.onCommitSpec(updateZone(spec, foundZone.id, { state: e.target.value }))}
                 >
@@ -1151,16 +1434,22 @@ export function Inspector(props: InspectorProps) {
 
             <div className="field-row">
               <div className="field">
-                <label>Label Text</label>
+                <label htmlFor="zone-lbl-text">Label Text</label>
                 <input
+                  id="zone-lbl-text"
                   type="text"
                   value={String(zraw.label ?? "")}
-                  onChange={(e) => props.onCommitSpec(updateZone(spec, foundZone.id, { label: e.target.value }))}
+                  onChange={(e) =>
+                    props.onCommitSpec(updateZone(spec, foundZone.id, { label: e.target.value }), {
+                      coalesceKey: `z-lbl-${foundZone.id}`,
+                    })
+                  }
                 />
               </div>
               <div className="field">
-                <label>Split Badge</label>
+                <label htmlFor="zone-lbl-badge">Split Badge</label>
                 <input
+                  id="zone-lbl-badge"
                   type="text"
                   value={String(zraw.label_badge ?? "")}
                   placeholder="e.g. RT-P03"
@@ -1170,6 +1459,7 @@ export function Inspector(props: InspectorProps) {
                         label_badge: e.target.value || undefined,
                         label_style: e.target.value ? "split_pill" : zraw.label_style,
                       }),
+                      { coalesceKey: `z-badge-${foundZone.id}` },
                     )
                   }
                 />
@@ -1178,8 +1468,9 @@ export function Inspector(props: InspectorProps) {
 
             <div className="field-row">
               <div className="field">
-                <label>Label Style</label>
+                <label htmlFor="zone-lbl-style">Label Style</label>
                 <select
+                  id="zone-lbl-style"
                   value={String(zraw.label_style ?? "text")}
                   onChange={(e) =>
                     props.onCommitSpec(updateZone(spec, foundZone.id, { label_style: e.target.value }))
@@ -1190,9 +1481,10 @@ export function Inspector(props: InspectorProps) {
                 </select>
               </div>
               <div className="field">
-                <label>Side</label>
+                <label htmlFor="zone-lbl-side">Side</label>
                 <select
-                  value={String(zraw.label_side ?? "inside")}
+                  id="zone-lbl-side"
+                  value={zSide}
                   onChange={(e) =>
                     props.onCommitSpec(updateZone(spec, foundZone.id, { label_side: e.target.value }))
                   }
@@ -1203,26 +1495,120 @@ export function Inspector(props: InspectorProps) {
               </div>
             </div>
 
-            {zShape !== "rect" && (
+            {zShape !== "rect" ? (
+              <>
+                <div className="field-row">
+                  <div className="field">
+                    <label htmlFor="zone-lbl-edge">Hex Edge</label>
+                    <select
+                      id="zone-lbl-edge"
+                      value={String(zraw.label_edge ?? "NE")}
+                      onChange={(e) =>
+                        props.onCommitSpec(updateZone(spec, foundZone.id, { label_edge: e.target.value }))
+                      }
+                    >
+                      {HEX_EDGES.map((ed) => (
+                        <option key={ed} value={ed}>
+                          {ed}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="zone-lbl-align">Align</label>
+                    <select
+                      id="zone-lbl-align"
+                      value={String(zraw.label_anchor ?? "middle")}
+                      onChange={(e) =>
+                        props.onCommitSpec(
+                          updateZone(spec, foundZone.id, {
+                            label_anchor: e.target.value === "middle" ? undefined : e.target.value,
+                          }),
+                        )
+                      }
+                    >
+                      <option value="middle">center</option>
+                      <option value="start">left</option>
+                      <option value="end">right</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="zone-lbl-at-range">Along Edge (`at`: {curAt.toFixed(2)})</label>
+                  <input
+                    id="zone-lbl-at-range"
+                    type="range"
+                    min={0.05}
+                    max={0.95}
+                    step={0.05}
+                    value={curAt}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      props.onCommitSpec(
+                        updateZone(spec, foundZone.id, {
+                          label_t: Math.abs(val - 0.5) < 0.01 ? undefined : val,
+                        }),
+                        { coalesceKey: `z-at-${foundZone.id}` },
+                      );
+                    }}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="zone-lbl-offset-range">Offset ({curOffPx}px)</label>
+                  <div className="field-row">
+                    <input
+                      id="zone-lbl-offset-range"
+                      type="range"
+                      min={0}
+                      max={80}
+                      step={1}
+                      value={Math.max(0, Math.min(80, curOffPx))}
+                      onChange={(e) => {
+                        const px = Number(e.target.value);
+                        props.onCommitSpec(
+                          updateZone(spec, foundZone.id, {
+                            label_offset: px === defaultOff ? undefined : `${px}px`,
+                          }),
+                          { coalesceKey: `z-off-${foundZone.id}` },
+                        );
+                      }}
+                    />
+                    <CommitTextInput
+                      id="zone-lbl-offset-text"
+                      value={zraw.label_offset != null ? String(zraw.label_offset) : ""}
+                      placeholder="auto"
+                      onCommit={(val) =>
+                        props.onCommitSpec(
+                          updateZone(spec, foundZone.id, { label_offset: val ? val : undefined }),
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
               <div className="field-row">
                 <div className="field">
-                  <label>Hex Edge</label>
+                  <label htmlFor="zone-rect-pos">Corner</label>
                   <select
-                    value={String(zraw.label_edge ?? "NE")}
+                    id="zone-rect-pos"
+                    value={String(zraw.label_pos ?? "BL")}
                     onChange={(e) =>
-                      props.onCommitSpec(updateZone(spec, foundZone.id, { label_edge: e.target.value }))
+                      props.onCommitSpec(updateZone(spec, foundZone.id, { label_pos: e.target.value }))
                     }
                   >
-                    {HEX_EDGES.map((ed) => (
-                      <option key={ed} value={ed}>
-                        {ed}
-                      </option>
-                    ))}
+                    <option value="TL">TL (top-left)</option>
+                    <option value="TR">TR (top-right)</option>
+                    <option value="BL">BL (bottom-left)</option>
+                    <option value="BR">BR (bottom-right)</option>
                   </select>
                 </div>
                 <div className="field">
-                  <label>Offset</label>
+                  <label htmlFor="zone-rect-offset">Offset</label>
                   <CommitTextInput
+                    id="zone-rect-offset"
                     value={zraw.label_offset != null ? String(zraw.label_offset) : ""}
                     placeholder="auto"
                     onCommit={(val) =>
@@ -1237,6 +1623,7 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <button
+            type="button"
             className="btn danger"
             onClick={() => {
               props.onCommitSpec(deleteZone(spec, foundZone.id));
@@ -1259,7 +1646,7 @@ export function Inspector(props: InspectorProps) {
       <aside className="pane-right" aria-label="Bundle Inspector">
         <div className="pane-header">
           <span className="pane-title">Bundle ({foundBundle.count})</span>
-          <button className="btn" onClick={() => props.onSelect(null)}>
+          <button type="button" className="btn" onClick={() => props.onSelect(null)}>
             Done
           </button>
         </div>
@@ -1267,8 +1654,9 @@ export function Inspector(props: InspectorProps) {
           <div className="insp-section">
             <h4>{foundBundle.id}</h4>
             <div className="field">
-              <label>Override Base Text</label>
+              <label htmlFor="bundle-text">Override Base Text</label>
               <CommitTextInput
+                id="bundle-text"
                 value={bOv?.text ?? ""}
                 placeholder={foundBundle.label.text}
                 onCommit={(txt) =>
@@ -1280,8 +1668,9 @@ export function Inspector(props: InspectorProps) {
             </div>
             <div className="field-row">
               <div className="field">
-                <label>At (0..1)</label>
+                <label htmlFor="bundle-at">At (0..1)</label>
                 <input
+                  id="bundle-at"
                   type="number"
                   min={0}
                   max={1}
@@ -1290,13 +1679,15 @@ export function Inspector(props: InspectorProps) {
                   onChange={(e) =>
                     props.onCommitSpec(
                       upsertBundleOverride(spec, foundBundle.id, { at: Number(e.target.value) }),
+                      { coalesceKey: `bundle-at-${foundBundle.id}` },
                     )
                   }
                 />
               </div>
               <div className="field">
-                <label>Offset</label>
+                <label htmlFor="bundle-offset">Offset</label>
                 <CommitTextInput
+                  id="bundle-offset"
                   value={bOv?.offset != null ? String(bOv.offset) : "0px"}
                   onCommit={(val) =>
                     props.onCommitSpec(upsertBundleOverride(spec, foundBundle.id, { offset: val }))
@@ -1313,6 +1704,7 @@ export function Inspector(props: InspectorProps) {
                   return (
                     <button
                       key={idx}
+                      type="button"
                       className="chip"
                       onClick={() => props.onSelect({ kind: "edge", index: idx })}
                     >
@@ -1324,6 +1716,7 @@ export function Inspector(props: InspectorProps) {
             </div>
             {bOv && (
               <button
+                type="button"
                 className="btn danger"
                 onClick={() => props.onCommitSpec(deleteBundleOverride(spec, foundBundle.id))}
               >
@@ -1346,15 +1739,17 @@ export function Inspector(props: InspectorProps) {
         <div className="insp-section">
           <h4>Metadata</h4>
           <div className="field">
-            <label>Map ID</label>
+            <label htmlFor="meta-id">Map ID</label>
             <CommitTextInput
+              id="meta-id"
               value={spec.id}
               onCommit={(id) => props.onCommitSpec(updateDiagramMeta(spec, { id }))}
             />
           </div>
           <div className="field">
-            <label>Title</label>
+            <label htmlFor="meta-title">Title</label>
             <CommitTextInput
+              id="meta-title"
               value={spec.title}
               onCommit={(title) => props.onCommitSpec(updateDiagramMeta(spec, { title }))}
             />
@@ -1365,28 +1760,34 @@ export function Inspector(props: InspectorProps) {
           <h4>Layout &amp; Labeling</h4>
           <div className="field-row">
             <div className="field">
-              <label>Spacing</label>
+              <label htmlFor="lay-spacing">Spacing</label>
               <input
+                id="lay-spacing"
                 type="number"
                 min={0.5}
                 max={2.5}
                 step={0.05}
                 value={spec.layout.spacing}
                 onChange={(e) =>
-                  props.onCommitSpec(updateLayout(spec, { spacing: Number(e.target.value) || 1.0 }))
+                  props.onCommitSpec(updateLayout(spec, { spacing: Number(e.target.value) || 1.0 }), {
+                    coalesceKey: "lay-spacing",
+                  })
                 }
               />
             </div>
             <div className="field">
-              <label>Text Scale</label>
+              <label htmlFor="lay-text-scale">Text Scale</label>
               <input
+                id="lay-text-scale"
                 type="number"
                 min={0.6}
                 max={2.0}
                 step={0.05}
                 value={spec.layout.textScale}
                 onChange={(e) =>
-                  props.onCommitSpec(updateLayout(spec, { textScale: Number(e.target.value) || 1.0 }))
+                  props.onCommitSpec(updateLayout(spec, { textScale: Number(e.target.value) || 1.0 }), {
+                    coalesceKey: "lay-text-scale",
+                  })
                 }
               />
             </div>
@@ -1394,8 +1795,9 @@ export function Inspector(props: InspectorProps) {
 
           <div className="field-row">
             <div className="field">
-              <label>Default Label Style</label>
+              <label htmlFor="lay-label-style">Default Label Style</label>
               <select
+                id="lay-label-style"
                 value={spec.layout.labelStyle}
                 onChange={(e) =>
                   props.onCommitSpec(updateLayout(spec, { labelStyle: e.target.value as LabelStyle }))
@@ -1406,8 +1808,9 @@ export function Inspector(props: InspectorProps) {
               </select>
             </div>
             <div className="field">
-              <label>Bulk Bundle Labels</label>
+              <label htmlFor="lay-bundle-labels">Bulk Bundle Labels</label>
               <select
+                id="lay-bundle-labels"
                 value={spec.layout.bundleLabels}
                 onChange={(e) =>
                   props.onCommitSpec(
@@ -1422,8 +1825,9 @@ export function Inspector(props: InspectorProps) {
           </div>
 
           <div className="field">
-            <label>Margin (top, right, bottom, left)</label>
+            <label htmlFor="lay-margin">Margin (top, right, bottom, left)</label>
             <CommitTextInput
+              id="lay-margin"
               value={spec.layout.margin.join(", ")}
               onCommit={(txt) => {
                 const parts = txt.split(",").map((s) => s.trim()).filter(Boolean);
@@ -1445,6 +1849,7 @@ export function Inspector(props: InspectorProps) {
           <h4>
             Anchors ({anchorIds.length})
             <button
+              type="button"
               className="btn"
               onClick={() => {
                 let i = 1;
@@ -1461,6 +1866,7 @@ export function Inspector(props: InspectorProps) {
             {anchorIds.map((aid) => (
               <button
                 key={aid}
+                type="button"
                 className="chip"
                 onClick={() => props.onSelect({ kind: "anchor", id: aid })}
               >
@@ -1474,6 +1880,7 @@ export function Inspector(props: InspectorProps) {
           <h4>
             Zones ({spec.zones.length})
             <button
+              type="button"
               className="btn"
               onClick={() => {
                 const res = addZone(spec, {
@@ -1491,6 +1898,7 @@ export function Inspector(props: InspectorProps) {
             {spec.zones.map((zn) => (
               <button
                 key={zn.id}
+                type="button"
                 className="chip"
                 onClick={() => props.onSelect({ kind: "zone", id: zn.id })}
               >
@@ -1508,7 +1916,9 @@ export function Inspector(props: InspectorProps) {
                 {fk} ({(fam.relations ?? []).join(", ")})
               </span>
               <button
+                type="button"
                 className="btn danger"
+                aria-label={`Remove custom family ${fk}`}
                 onClick={() => props.onCommitSpec(deleteCustomFamily(spec, fk))}
               >
                 ×
@@ -1518,12 +1928,13 @@ export function Inspector(props: InspectorProps) {
           <div className="field-row">
             <input
               type="text"
+              aria-label="Custom family key"
               value={newFamKey}
               placeholder="family key"
               style={{
                 fontFamily: "var(--font-mono)",
                 fontSize: "0.72rem",
-                padding: "0.22rem",
+                padding: "0.24rem",
                 border: "1px solid var(--border)",
                 borderRadius: 4,
                 background: "var(--surface)",
@@ -1533,12 +1944,13 @@ export function Inspector(props: InspectorProps) {
             />
             <input
               type="text"
+              aria-label="Custom family relation"
               value={newFamRel}
               placeholder="relation"
               style={{
                 fontFamily: "var(--font-mono)",
                 fontSize: "0.72rem",
-                padding: "0.22rem",
+                padding: "0.24rem",
                 border: "1px solid var(--border)",
                 borderRadius: 4,
                 background: "var(--surface)",
@@ -1548,6 +1960,7 @@ export function Inspector(props: InspectorProps) {
             />
           </div>
           <button
+            type="button"
             className="btn"
             onClick={() => {
               const fk = newFamKey.trim();

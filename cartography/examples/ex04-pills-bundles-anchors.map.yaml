@@ -1,0 +1,108 @@
+schema: rt-linkmap/v1
+id: ex04-pills-bundles-anchors
+title: "Example 04: Pill Labels, Bulk Bundles, Anchors & Missing Nodes"
+
+layout:
+  spacing: 1.1
+  label_style: pill
+  bundle_labels: auto
+
+anchors:
+  nw_fan:
+    from: weblink
+    step: 3NW
+  se_fan:
+    from: weblink
+    step: 3E
+
+zones:
+  conneg_zone:
+    shape: hex_hull
+    nodes: [rep_html, rep_jsonld, rep_ttl, missing_canon]
+    pad: 0.9dx
+    family: conneg
+    label:
+      badge: "RT-P03"
+      text: "Content Neg."
+      style: split_pill
+      edge: E
+      side: outside
+      offset: 16px
+
+nodes:
+  weblink:
+    at: [5, 6]
+    type: resource+
+    label: { text: "weblink", pos: W, style: pill }
+  ls1:
+    at: [0, 3]
+    type: linkset
+    label: { text: "weblink.linkset\nradical-transparency.net", pos: W }
+  ls2:
+    at: [2, 0]
+    type: linkset
+    label: { text: "weblink.linkset.json", pos: NW }
+  ls3:
+    at: [3, -1]
+    type: pid
+    label: { text: "w3id.org/linkset", pos: N }
+  ls4:
+    at: [4, 1]
+    type: pid
+    label: { text: "w3id.org/linkset.json", pos: NE }
+  rep_html:
+    at: [9, 4]
+    type: representation
+    label: { text: "index.html", pos: E }
+  rep_jsonld:
+    at: [11, 6]
+    type: representation
+    label: { text: "weblink.jsonld", pos: E }
+  rep_ttl:
+    at: [9, 8]
+    type: representation
+    label: { text: "weblink.ttl", pos: E }
+  missing_canon:
+    at: [7, 10]
+    type: pid?
+    label: { text: "Missing:\nrel=\"canonical\"", pos: [S, 0px, 6px] }
+  missing_profile:
+    at: [9, 1]
+    type: profile?
+    state: dimmed
+    label: { text: "Missing:\nrel=\"profile\"", pos: E }
+
+edges:
+  weblink->ls1:
+    type: rel/linkset
+    route: ["@nw_fan"]
+  weblink->ls2:
+    type: rel/linkset
+    route: ["@nw_fan"]
+  weblink->ls3:
+    type: rel/linkset
+    route: ["@nw_fan"]
+  weblink->ls4:
+    type: rel/linkset
+    route: ["@nw_fan"]
+
+  weblink->rep_html:
+    type: rel/alternate
+    route: ["@se_fan"]
+  weblink->rep_jsonld:
+    type: rel/alternate
+    route: ["@se_fan"]
+  weblink->rep_ttl:
+    type: rel/alternate
+    route: ["@se_fan"]
+
+  weblink->missing_canon:
+    type: rel/canonical?
+    route: [$, 2SE]
+    label: { at: 0.48 }
+
+  weblink->missing_profile:
+    type: rel/profile?
+    state: dimmed
+    route: [3NE, $, 3E]
+    label: { at: 0.55 }

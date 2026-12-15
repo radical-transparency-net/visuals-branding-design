@@ -19,8 +19,13 @@ layout:
   spacing: 1.0        # multiplier on tokens.json base cell radius (r=26px)
   text_scale: 1.0     # independent scale factor for labels
   margin: 38px        # scalar or { top, right, bottom, left } in px or dx
+  label_style: halo   # halo (default) | pill
+  bundle_labels: false # false (default) | auto
 
-zones: {}             # Optional L0 monochrome honeycomb zones (mapping)
+families: {}          # Optional custom link family overrides (e.g. PROV CURIEs)
+anchors: {}           # Optional named routing anchor points on the odd-r lattice
+bundles: {}           # Optional overrides for named bulk predicate bundles
+zones: {}             # Optional L0 honeycomb/rectangular zones (mapping)
 nodes: {}             # Required station mapping: station_id -> Station
 edges: {}             # Required link mapping: "from->to" -> Edge | [Edge, ...]
 ```
@@ -45,10 +50,11 @@ Dimension fields (`layout.margin`, `zones.*.pad`, `zones.*.radius`, `zones.*.exp
 | Field | Type | Required | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `at` | `[col, row]` | yes | — | Lattice coordinates (`col` horizontal, `row` vertical). |
-| `type` | string | yes | — | One of the **13 pure resource types** in [`tokens.json`](tokens.json) (`resource`, `concept`, `representation`, `pid`, `profile`, `metadata`, `linkset`, `api`, `subset`, `catalog`, `sitemap`, `robots`, `version`), with optional trailing modifier: `+` (`style: hub`, double lace rim) or `-` (`style: deprecated`, dashed crimson rim + muted icon). |
-| `style` | enum | no | from `type` suffix | Explicit override: `normal`, `hub`, or `deprecated`. |
-| `badge` | string | no | `null` | Optional compact pill badge on the station corner. |
-| `label` | string \| object | no | `""` | Shorthand string (defaults to `pos: N`) or `{ text, pos?, align? }`. |
+| `type` | string | yes | — | One of the **13 pure resource types** in [`tokens.json`](tokens.json) (or custom registered types), with optional trailing modifier: `+` (`style: hub`, double lace rim), `-` (`style: deprecated`, dashed crimson rim), or `?` (`style: missing`, dashed muted rim + `?` badge). |
+| `style` | enum | no | from `type` suffix | Explicit override: `normal`, `hub`, `deprecated`, or `missing`. |
+| `state` | enum | no | `"normal"` | Visual state: `normal`, `dimmed`, or `highlighted`. |
+| `badge` | string \| object | no | `null` | Compact pill badge: string (corner) or `{ text, pos: corner \| top }`. |
+| `label` | string \| object | no | `""` | Shorthand string (defaults to `pos: N`) or `{ text, pos?, align?, style?, max_chars? }`. |
 
 **Station `label` object options:**
 - `text`: label string (`\n` wraps multi-line).
@@ -57,6 +63,8 @@ Dimension fields (`layout.margin`, `zones.*.pad`, `zones.*.radius`, `zones.*.exp
   - Direct offset from station center: `[x, y]` in `px` or `dx` (e.g., `[-30px, 24px]`).
   - Compass + nudge: `[compass, dx, dy]` (e.g., `[SW, -4px, 6px]`).
 - `align`: `left | center | right` (defaults automatically from `pos`).
+- `style`: `halo` (default) or `pill` (framed capsule label).
+- `max_chars`: optional per-line truncation limit with `...`.
 
 ---
 
@@ -80,14 +88,20 @@ Edges are declared as a mapping keyed by `"<from>-><to>"`. When multiple directe
 | `robots` | `transport` | `transport` | `""` (unlabelled crawl edge) |
 | `sitemap/loc` | `transport` | `transport` | `"<loc>"` |
 | `rs/ln` | `discovery` | `declared` | `'rs:ln rel="*"'` |
+| `<prefix>:<term>` (CURIE) | from `families` | from family | `<prefix>:<term>` |
 
-### 3.2 Edge `label`, `route` (Compass Steps + `$`), and Lanes
+### 3.2 Edge `label`, `route` (Compass Steps, `@anchor`, `$`), and Lanes
 
-- **`label`**: omit for automatic default; `false` or `""` to suppress; string for text override; or `{ text?, seg?, at?, side?, offset?, rotate?, align? }` (`at` in `[0, 1]`, `side` in `top | bottom | left | right`, `offset` in `px`/`dx`).
-- **`route`**: sequence of intermediate points and/or an inline `$` marker:
-  - **Relative compass steps** from the previous point (starting at `from`): `E`, `W`, `NE`, `SE`, `NW`, `SW` (1 hex step = `1 DX`, parity-aware), `N` / `S` (1 vertical jump = 2 rows). Example: `[4NE, $]`, `[6NE, $, 3E]`.
-  - **Absolute cell coordinates**: `[col, row]`.
-  - **Inline `$` marker**: sets `label.seg` to the straight span immediately following `$` (e.g., `[2E, $]` places the label on the span after `2E`). Without `$` or `label.seg`, the longest span is used.
+- **`label`**: omit for automatic default; `false` or `""` to suppress; string for text override; or `{ text?, seg?, at?, side?, offset?, rotate?, align?, style?, bundle?, count?, dx?, dy? }`:
+  - `style`: `halo` (inherits `layout.label_style`, default `halo`) or `pill` (horizontal capsule centered on the track with automatic chevron clearance underneath).
+  - `bundle`: `auto` (default when `layout.bundle_labels: auto`), `false` (opt-out), or a named bundle ID (`"<group-id>"`).
+  - `count`: integer override or `false` to omit the `×N` suffix on a bundled pill.
+- **`anchors` & `route`**:
+  - Top-level `anchors.<id>` accepts `[col, row]`, `{ at: [col, row] }`, or `{ from: <station_id>, step/steps: [...] }`.
+  - `route` elements support relative compass steps (`4NE`), `@<anchor_id>` references, absolute `[col, row]`, and inline `$` span marker.
+- **Bulk corridor bundling (`layout.bundle_labels: auto`)**:
+  - Merges ≥2 edges sharing a departing or arriving corridor (including shared `@anchor` junctions) with identical `(family, style, label, state)` into one `<label> ×N` pill centered across their parallel lanes.
+  - Top-level `bundles.<id>` accepts `{ text?, at?, side?, offset?, style?, count?, dx?, dy? }` to tune named or auto bundles.
 - **Automatic corridor bundling & `lane: k/N` or `{ at-start, at-end }`**:
   - Opposite pairs (`A->B` and `B->A`) and shared collinear prefix/suffix corridors automatically receive non-crossing symmetric lanes.
   - Shorthand `lane: k/N` (e.g., `1/2`, `2/3`, or `1/1` centered) applies the same slot to both ends of the edge.
@@ -118,7 +132,9 @@ Looking along the edge's direction of travel (`from → to`), slots always order
 | `center` / `radius` | `[c, r]` / length | — | Center cell and radius (`dx` or `px`) for `shape: hex`. |
 | `pad` / `expand` | length / map | `1dx` | Hull padding (`px` or `dx`) and optional per-normal `{E, SE, SW, W, NW, NE}`. |
 | `shade` | integer | `0` | Cumulative opacity tier `0`, `1`, or `2`. |
-| `label` | string \| object | `""` | String or `{ text, edge?, side?, at?, offset?, align? }` (`edge` in `E|SE|SW|W|NW|NE`, `side` in `inside|outside`). |
+| `family` | string | `null` | Optional semantic link family tint (`tokens.json` or map `families`). |
+| `state` | enum | `"normal"` | Visual state: `normal`, `dimmed`, or `highlighted`. |
+| `label` | string \| object | `""` | String or `{ text, badge?, style?: text \| split_pill, edge?, side?, at?, offset?, align? }`. |
 
 ---
 

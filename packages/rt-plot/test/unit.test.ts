@@ -1,0 +1,194 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  DEFAULT_ICONS,
+  DEFAULT_TOKENS,
+  computeLayout,
+  extendIcons,
+  hexToPx,
+  isLatticeAngle,
+  mergeTokens,
+  parseMapObject,
+  parseMapYaml,
+  renderLegendSvg,
+  renderMapSvg,
+  serializeMapYaml,
+  stepCompass,
+  validateMap,
+} from "../src/index.js";
+import { createRtLinkmapMermaidPlugin, extractRtLinkmapSource } from "../src/mermaid.js";
+
+describe("rt-plot TypeScript unit tests", () => {
+  it("rejects duplicate keys in YAML mappings", () => {
+    const dupYaml = `
+schema: rt-linkmap/v1
+id: dup
+title: Dup
+nodes:
+  a: { at: [0, 0], type: resource }
+edges:
+  a->a: rel/self
+  a->a: rel/profile
+`;
+    assert.throws(() => parseMapYaml(dupYaml), /duplicate|unique/i);
+  });
+
+  it("maintains odd-r lattice angles and compass steps", () => {
+    const r = 26.0;
+    const [x0, y0] = hexToPx(0, 4, r);
+    const [nc, nr] = stepCompass(0, 4, "NE", 4);
+    assert.deepEqual([nc, nr], [2, 0]);
+    const [x1, y1] = hexToPx(nc, nr, r);
+    assert.equal(isLatticeAngle(x1 - x0, y1 - y0), true);
+  });
+
+  it("supports anchors, pill labels, bulk bundles, missing nodes, and chevron suppression", () => {
+    const yaml = `
+schema: rt-linkmap/v1
+id: ts-pill-bundle
+title: TS Pill & Bundle
+layout:
+  label_style: pill
+  bundle_labels: auto
+anchors:
+  nw_fan: { from: hub, step: 3NW }
+nodes:
+  hub:
+    at: [5, 6]
+    type: resource+
+    label: { text: "weblink", pos: W, style: pill }
+  ls1: { at: [0, 3], type: linkset }
+  ls2: { at: [2, 0], type: linkset }
+  ls3: { at: [4, 1], type: linkset }
+  solo: { at: [5, 10], type: pid? }
+edges:
+  hub->ls1: { type: rel/linkset, route: ["@nw_fan"] }
+  hub->ls2: { type: rel/linkset, route: ["@nw_fan"] }
+  hub->ls3: { type: rel/linkset, route: ["@nw_fan"] }
+  hub->solo: { type: rel/canonical?, label: { bundle: false } }
+`;
+    const spec = parseMapYaml(yaml);
+    assert.equal(spec.stations.solo!.style, "missing");
+    const report = validateMap(spec);
+    assert.equal(report.strictOk, true, JSON.stringify(report.issues));
+    assert.ok(report.layout);
+    assert.equal(report.layout.bundleLabels.length, 1);
+    assert.equal(report.layout.bundleLabels[0]!.label.text, "rel=linkset \u00d73");
+
+    const svg = renderMapSvg(spec, { theme: "light", layout: report.layout });
+    assert.match(svg, /bundle-label-pill/);
+    assert.match(svg, /node-hex-missing/);
+    assert.match(svg, /station-label-pill/);
+  });
+
+  it("supports custom tokens/icons, focus dimming, data-* attributes, and YAML round-trip", () => {
+    const customIcons = extendIcons({
+      agent: '<circle class="icon-fill" cx="0" cy="0" r="4"/>',
+    });
+    const customTokens = mergeTokens(DEFAULT_TOKENS, {
+      nodeTypes: {
+        agent: { label: "Agent", description: "Execution agent" },
+      },
+    });
+
+    const spec = parseMapObject(
+      {
+        id: "prov-ts",
+        title: "PROV TS",
+        layout: { label_style: "pill" },
+        families: {
+          prov_flow: {
+            label: "PROV Flow",
+            relations: ["prov:wasInformedBy"],
+            light: "#a62c4b",
+            dark: "#f07896",
+          },
+        },
+        zones: {
+          z1: {
+            shape: "hex_hull",
+            nodes: ["a1", "a2"],
+            family: "prov_flow",
+            label: { badge: "STEP", text: "Flow", style: "split_pill", edge: "NE", side: "outside" },
+          },
+        },
+        nodes: {
+          ag: {
+            at: [0, 2],
+            type: "agent",
+            badge: { text: "AGENT", pos: "top" },
+            label: { text: "wrx-long-name", pos: "W", max_chars: 8 },
+          },
+          a1: { at: [4, 2], type: "concept" },
+          a2: { at: [9, 2], type: "concept", state: "dimmed" },
+        },
+        edges: {
+          "a1->ag": { type: "prov:wasInformedBy" },
+          "a2->a1": { type: "prov:wasInformedBy", state: "dimmed" },
+        },
+      },
+      customTokens,
+    );
+
+    const report = validateMap(spec, customTokens, customIcons);
+    assert.equal(report.strictOk, true, JSON.stringify(report.issues));
+    assert.ok(report.layout);
+    assert.equal(report.layout.stations.ag!.label?.text, "wrx-l...");
+
+    const svgFocused = renderMapSvg(spec, {
+      theme: "dark",
+      tokens: customTokens,
+      icons: customIcons,
+      layout: report.layout,
+      focus: { stations: ["ag"] },
+    });
+    assert.match(svgFocused, /data-station-id="ag"/);
+    assert.match(svgFocused, /data-zone-id="z1"/);
+    assert.match(svgFocused, /zone-split-pill/);
+    assert.match(svgFocused, /opacity="0\.22"/);
+
+    const yamlRoundTrip = serializeMapYaml(spec);
+    const reparsed = parseMapYaml(yamlRoundTrip, customTokens);
+    const layout2 = computeLayout(reparsed, customTokens);
+    assert.equal(layout2.width, report.layout.width);
+    assert.equal(layout2.height, report.layout.height);
+    assert.deepEqual(
+      layout2.threads.map((t) => t.pathD),
+      report.layout.threads.map((t) => t.pathD),
+    );
+  });
+
+  it("renders valid legend SVG in light and dark modes", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const svg = renderLegendSvg(DEFAULT_TOKENS, theme, DEFAULT_ICONS);
+      assert.match(svg, /^<svg xmlns=/);
+      assert.match(svg, /Missing \/ Expected \(type\?\)/);
+    }
+  });
+
+  it("provides a working Mermaid external diagram plugin", async () => {
+    const plugin = createRtLinkmapMermaidPlugin();
+    const sample = `rt-linkmap dark
+schema: rt-linkmap/v1
+id: mermaid-demo
+title: Mermaid Demo
+nodes:
+  a: { at: [0, 0], type: resource }
+  b: { at: [4, 0], type: profile }
+edges:
+  a->b: rel/profile
+`;
+    assert.equal(plugin.detector(sample), true);
+    assert.equal(plugin.detector("flowchart LR\n A-->B"), false);
+    const extracted = extractRtLinkmapSource(sample);
+    assert.equal(extracted.theme, "dark");
+
+    const loaded = await plugin.loader();
+    loaded.diagram.db.clear();
+    loaded.diagram.parser.parse(sample);
+    const parsed = loaded.diagram.db.getDiagram();
+    assert.ok(parsed);
+    assert.equal(parsed.spec.id, "mermaid-demo");
+    assert.equal(parsed.theme, "dark");
+  });
+});

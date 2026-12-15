@@ -20,7 +20,7 @@ from rt_plot.lattice import (
     pointy_hex_vertices,
     trim_polyline_to_hexes,
 )
-from rt_plot.model import MapSpec, Station, Thread, effective_tokens
+from rt_plot.model import InfoPill, MapSpec, Station, Thread, effective_tokens
 from rt_plot.tokens import Tokens
 
 COMPASS_VECS: dict[str, tuple[float, float, str]] = {
@@ -66,6 +66,9 @@ class StationLayout:
     label: LabelLayout | None
     badge_pos: str = "corner"
     missing_badge_center: Point | None = None
+    info_pill_center: Point | None = None
+    info_pill_icon: str | None = None
+    info_pill_tone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,7 @@ class ZoneLayout:
     points: tuple[Point, ...]
     bounds: tuple[float, float, float, float] | None
     label: LabelLayout | None
+    edge_map: dict[str, tuple[Point, Point]] | None = None
 
 
 @dataclass(frozen=True)
@@ -263,7 +267,9 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
     grid_station_outer_r: dict[str, float] = {}
     grid_station_inner_r: dict[str, float] = {}
     grid_badges: dict[str, tuple[float, float, float, float] | None] = {}
+    grid_badge_pos: dict[str, str] = {}
     grid_missing_badges: dict[str, Point | None] = {}
+    grid_info_pills: dict[str, tuple[Point, str, str] | None] = {}
     grid_station_labels: dict[str, LabelLayout | None] = {}
 
     full_xs: list[float] = []
@@ -282,9 +288,13 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
             full_xs.append(vx)
             full_ys.append(vy)
 
+        has_explicit_pill = isinstance(st.info_pill, InfoPill)
+        eff_badge_pos = "top" if (has_explicit_pill and st.badge_pos == "corner") else st.badge_pos
+        grid_badge_pos[nid] = eff_badge_pos
+
         badge_rect: tuple[float, float, float, float] | None = None
         if st.badge:
-            if st.badge_pos == "top":
+            if eff_badge_pos == "top":
                 bx = px
                 by = py - outer_r - 1.5
                 bw = max(24.0, 6.2 * len(st.badge) + 10.0)
@@ -302,13 +312,24 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         grid_badges[nid] = badge_rect
 
         missing_c: Point | None = None
-        if st.style == "missing" and not (st.badge and st.badge_pos == "corner"):
+        info_pill_data: tuple[Point, str, str] | None = None
+        if st.info_pill is False:
+            missing_c = None
+        elif isinstance(st.info_pill, InfoPill):
+            mx = px + inner_r * 0.72
+            my = py - inner_r * 0.72
+            tone = st.info_pill.tone or ("muted" if st.style == "missing" else "ink")
+            info_pill_data = ((mx, my), st.info_pill.icon, tone)
+            full_xs.extend((mx - 6.5, mx + 6.5))
+            full_ys.extend((my - 6.5, my + 6.5))
+        elif st.style == "missing" and not (st.badge and eff_badge_pos == "corner"):
             mx = px + inner_r * 0.72
             my = py - inner_r * 0.72
             missing_c = (mx, my)
             full_xs.extend((mx - 6.5, mx + 6.5))
             full_ys.extend((my - 6.5, my + 6.5))
         grid_missing_badges[nid] = missing_c
+        grid_info_pills[nid] = info_pill_data
 
         lbl_layout: LabelLayout | None = None
         if st.label:
@@ -456,9 +477,19 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                         )
             else:
                 x0, y0, zw, zh = zg["bounds"]
-                lpos = zn.get("label_pos", "BL")
+                lpos = str(zn.get("label_pos", "BL"))
+                lside = str(zn.get("label_side", "inside"))
+                has_custom_rect_offset = ("label_offset" in zn) or (lside == "outside")
                 lx = x0 + 12.0 if "L" in lpos else x0 + zw - 12.0
-                ly = y0 + 15.0 if "T" in lpos else y0 + zh - 12.0
+                if has_custom_rect_offset:
+                    default_rect_off = 12.0 * text_scale
+                    roff = parse_length(zn["label_offset"], dx_cell) if "label_offset" in zn else default_rect_off
+                    if lside == "outside":
+                        ly = (y0 - roff) if "T" in lpos else (y0 + zh + roff)
+                    else:
+                        ly = (y0 + roff) if "T" in lpos else (y0 + zh - roff)
+                else:
+                    ly = y0 + 15.0 if "T" in lpos else y0 + zh - 12.0
                 anc = "start" if "L" in lpos else "end"
                 if z_lstyle == "split_pill" and z_badge:
                     bw = len(z_badge) * zone_char_w + 12.0 * text_scale
@@ -847,6 +878,12 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
             x0, y0, zw, zh = zg["bounds"]
             sx, sy = shift_pt((x0, y0))
             bounds = (sx, sy, zw, zh)
+        edge_map_c: dict[str, tuple[Point, Point]] | None = None
+        if zg["shape"] == "poly" and zg.get("edge_map"):
+            edge_map_c = {
+                k: (shift_pt(p0), shift_pt(p1))
+                for k, (p0, p1) in zg["edge_map"].items()
+            }
         zones_out.append(
             ZoneLayout(
                 spec=zg["spec"],
@@ -854,6 +891,7 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
                 points=cpts,
                 bounds=bounds,
                 label=_shift_label(z_lbl, origin_x, origin_y),
+                edge_map=edge_map_c,
             )
         )
 
@@ -866,6 +904,8 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
         )
         mbc = grid_missing_badges[nid]
         shifted_mbc = shift_pt(mbc) if mbc is not None else None
+        ip_data = grid_info_pills[nid]
+        shifted_ipc = shift_pt(ip_data[0]) if ip_data is not None else None
         stations_out[nid] = StationLayout(
             station=st,
             cx=cx,
@@ -874,8 +914,11 @@ def compute_layout(spec: MapSpec, tokens: Tokens) -> ComputedLayout:
             outer_r=grid_station_outer_r[nid],
             badge_rect=shifted_brect,
             label=_shift_label(grid_station_labels[nid], origin_x, origin_y),
-            badge_pos=st.badge_pos,
+            badge_pos=grid_badge_pos[nid],
             missing_badge_center=shifted_mbc,
+            info_pill_center=shifted_ipc,
+            info_pill_icon=ip_data[1] if ip_data is not None else None,
+            info_pill_tone=ip_data[2] if ip_data is not None else None,
         )
 
     threads_out: list[ThreadLayout] = []

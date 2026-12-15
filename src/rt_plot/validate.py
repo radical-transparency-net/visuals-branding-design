@@ -14,13 +14,14 @@ from rt_plot.lattice import (
     segments_intersect,
 )
 from rt_plot.layout import COMPASS_VECS, ComputedLayout, LabelLayout, compute_layout
-from rt_plot.model import MapSpec, effective_tokens
+from rt_plot.model import InfoPill, MapSpec, effective_tokens
 from rt_plot.tokens import Tokens
 
 VALID_NODE_STYLES = ("normal", "hub", "deprecated", "missing")
 VALID_STATES = ("normal", "dimmed", "highlighted")
 VALID_BADGE_POS = ("corner", "top")
 VALID_LABEL_STYLES = ("halo", "pill")
+VALID_INFO_PILL_TONES = frozenset({"muted", "ink", "ok", "warn", "danger"})
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,23 @@ def validate_map(
             issues.append(
                 ValidationIssue("error", "semantic", f"Station {nid!r} has invalid label.pos {st.label_pos!r}.")
             )
+        if isinstance(st.info_pill, InfoPill):
+            if not st.info_pill.icon:
+                issues.append(
+                    ValidationIssue("error", "semantic", f"Station {nid!r} info_pill requires a non-empty icon.")
+                )
+            if (
+                st.info_pill.tone is not None
+                and st.info_pill.tone not in VALID_INFO_PILL_TONES
+                and st.info_pill.tone not in eff_tokens.families
+            ):
+                issues.append(
+                    ValidationIssue(
+                        "error",
+                        "semantic",
+                        f"Station {nid!r} has invalid info_pill.tone {st.info_pill.tone!r}.",
+                    )
+                )
 
     for th in spec.threads:
         if th.src not in spec.stations:

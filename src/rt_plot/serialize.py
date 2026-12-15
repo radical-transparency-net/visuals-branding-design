@@ -6,7 +6,7 @@ from typing import Any
 
 import yaml
 
-from rt_plot.model import MapSpec, Station, Thread, Zone
+from rt_plot.model import InfoPill, MapSpec, Station, Thread, Zone
 
 _ANCHOR_TO_ALIGN = {"start": "left", "middle": "center", "end": "right"}
 
@@ -55,6 +55,13 @@ def _serialize_station(st: Station) -> dict[str, Any]:
             out["badge"] = st.badge
         else:
             out["badge"] = {"text": st.badge, "pos": st.badge_pos}
+    if st.info_pill is False:
+        out["info_pill"] = False
+    elif isinstance(st.info_pill, InfoPill):
+        if st.info_pill.tone is None:
+            out["info_pill"] = st.info_pill.icon
+        else:
+            out["info_pill"] = {"icon": st.info_pill.icon, "tone": st.info_pill.tone}
 
     if st.label:
         is_simple = (
@@ -120,6 +127,8 @@ def _serialize_zone(zn: Zone) -> dict[str, Any]:
             lbl["edge"] = raw["label_edge"]
         if "label_side" in raw:
             lbl["side"] = raw["label_side"]
+        if "label_pos" in raw:
+            lbl["pos"] = raw["label_pos"]
         if "label_t" in raw:
             lbl["at"] = raw["label_t"]
         if "label_offset" in raw:

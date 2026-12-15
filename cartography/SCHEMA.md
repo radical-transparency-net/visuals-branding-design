@@ -54,7 +54,13 @@ Dimension fields (`layout.margin`, `zones.*.pad`, `zones.*.radius`, `zones.*.exp
 | `style` | enum | no | from `type` suffix | Explicit override: `normal`, `hub`, `deprecated`, or `missing`. |
 | `state` | enum | no | `"normal"` | Visual state: `normal`, `dimmed`, or `highlighted`. |
 | `badge` | string \| object | no | `null` | Compact pill badge: string (corner) or `{ text, pos: corner \| top }`. |
+| `info_pill` | string \| object \| `false` | no | auto (`?` when `missing`) | Top-right circular icon pill: string (`i`, `?`, `!`, `check`, `x`, `lock`, `clock`, or custom 1–2 char glyph), `{ icon, tone? }`, or `false` to hide default `?` on `missing` stations. |
 | `label` | string \| object | no | `""` | Shorthand string (defaults to `pos: N`) or `{ text, pos?, align?, style?, max_chars? }`. |
+
+**Station `info_pill` options:**
+- Shorthand string or `icon`: preset (`i`/`info`, `?`/`question`, `!`/`warn`, `check`/`✓`, `x`/`×`, `lock`, `clock`) or custom 1–2 character symbol.
+- `tone` (optional): `muted` | `ink` | `ok` | `warn` | `danger` | any link family key (e.g. `conformity`, `conneg`, `identity`, `description`, `structure`, `lifecycle`, `discovery`). Defaults to `muted` on `missing` stations and `ink` otherwise.
+- `false`: suppresses the automatic `?` pill on `missing` (`type?`) stations.
 
 **Station `label` object options:**
 - `text`: label string (`\n` wraps multi-line).
@@ -134,7 +140,7 @@ Looking along the edge's direction of travel (`from → to`), slots always order
 | `shade` | integer | `0` | Cumulative opacity tier `0`, `1`, or `2`. |
 | `family` | string | `null` | Optional semantic link family tint (`tokens.json` or map `families`). |
 | `state` | enum | `"normal"` | Visual state: `normal`, `dimmed`, or `highlighted`. |
-| `label` | string \| object | `""` | String or `{ text, badge?, style?: text \| split_pill, edge?, side?, at?, offset?, align? }`. |
+| `label` | string \| object | `""` | String or `{ text, badge?, style?: text \| split_pill, edge?, side?, pos?, at?, offset?, align? }` (`pos: TL \| TR \| BL \| BR` for `rect` zones). |
 
 ---
 

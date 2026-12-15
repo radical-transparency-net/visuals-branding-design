@@ -471,6 +471,69 @@ edges:
             [tl.path_d for tl in rep.layout.threads],
         )
 
+    def test_station_info_pill_and_rect_zone_label_pos(self) -> None:
+        spec = parse_map_dict(
+            {
+                "id": "info-pill-test",
+                "title": "Info Pill Test",
+                "zones": {
+                    "zrect": {
+                        "shape": "rect",
+                        "cells": [0, 0, 6, 4],
+                        "label": {"text": "Rect", "pos": "TR", "side": "outside", "offset": "14px"},
+                    }
+                },
+                "nodes": {
+                    "s_info": {"at": [1, 1], "type": "resource", "info_pill": "i"},
+                    "s_check": {"at": [3, 1], "type": "profile", "info_pill": {"icon": "check", "tone": "ok"}},
+                    "s_hide": {"at": [5, 1], "type": "pid?", "info_pill": False},
+                    "s_custom": {"at": [1, 3], "type": "api", "info_pill": {"icon": "v2", "tone": "conformity"}},
+                    "s_lock": {"at": [3, 3], "type": "metadata", "info_pill": "lock"},
+                    "s_clock": {"at": [5, 3], "type": "version", "info_pill": {"icon": "clock", "tone": "warn"}},
+                },
+                "edges": {},
+            },
+            self.tokens,
+        )
+        rep = validate_map(spec, self.tokens)
+        self.assertTrue(rep.strict_ok, msg=str(rep.issues))
+        assert rep.layout is not None
+        self.assertIsNotNone(rep.layout.stations["s_info"].info_pill_center)
+        self.assertEqual(rep.layout.stations["s_check"].info_pill_tone, "ok")
+        self.assertIsNone(rep.layout.stations["s_hide"].info_pill_center)
+        self.assertIsNone(rep.layout.stations["s_hide"].missing_badge_center)
+
+        svg_str = render_map_svg(spec, self.tokens, theme="light", layout=rep.layout)
+        self.assertIn('data-icon="i"', svg_str)
+        self.assertIn('data-icon="check"', svg_str)
+        self.assertIn('data-tone="ok"', svg_str)
+        self.assertIn('data-icon="v2"', svg_str)
+        self.assertIn('data-icon="lock"', svg_str)
+        self.assertIn('data-icon="clock"', svg_str)
+        self.assertNotIn('class="missing-q-bg"', svg_str)
+
+        # Round-trip YAML preserves info_pill & rect label pos
+        yaml_text = serialize_map_yaml(spec)
+        reparsed = parse_map_dict(yaml.load(yaml_text, Loader=_UniqueKeyLoader), self.tokens)
+        self.assertFalse(reparsed.stations["s_hide"].info_pill)
+        self.assertEqual(reparsed.stations["s_check"].info_pill.icon, "check")
+        self.assertEqual(reparsed.stations["s_check"].info_pill.tone, "ok")
+        self.assertEqual(reparsed.zones[0].raw.get("label_pos"), "TR")
+
+        # Invalid tone fails validation
+        bad_spec = parse_map_dict(
+            {
+                "id": "bad-tone",
+                "title": "Bad Tone",
+                "nodes": {"a": {"at": [0, 0], "type": "resource", "info_pill": {"icon": "i", "tone": "bogus"}}},
+                "edges": {},
+            },
+            self.tokens,
+        )
+        bad_rep = validate_map(bad_spec, self.tokens)
+        self.assertFalse(bad_rep.ok)
+        self.assertIn("semantic", {i.code for i in bad_rep.issues})
+
 
 class CanonicalMapsIntegrationTests(unittest.TestCase):
     def test_all_pattern_maps_and_examples_pass_strict_and_render_valid_svg(self) -> None:

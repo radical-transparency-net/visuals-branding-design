@@ -380,6 +380,67 @@ def render_threads_layer(
     return "".join(groups)
 
 
+def _resolve_info_pill_color(tone: str | None, tokens: Tokens, theme: str) -> str:
+    surf = tokens.surfaces[theme]
+    if tone == "muted":
+        return surf.missing_rim
+    if tone == "ink":
+        return surf.ink
+    if tone == "ok":
+        return tokens.families["identity"].color_for(theme)
+    if tone == "warn":
+        return tokens.families["structure"].color_for(theme)
+    if tone == "danger":
+        return tokens.families["deprecated"].color_for(theme)
+    if tone and tone in tokens.families:
+        return tokens.families[tone].color_for(theme)
+    return surf.ink
+
+
+def _render_info_pill_glyph(icon: str, mx: float, my: float, fg_hex: str) -> str:
+    key = icon.strip().lower()
+    if key in ("check", "✓"):
+        return (
+            f'<g transform="translate({fmt(mx)}, {fmt(my)})">'
+            f'<path d="M -2.7 0.2 L -0.7 2.3 L 2.9 -2.1" fill="none" stroke="{fg_hex}" '
+            f'stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>'
+        )
+    if key in ("x", "×", "error"):
+        return (
+            f'<g transform="translate({fmt(mx)}, {fmt(my)})">'
+            f'<path d="M -2.2 -2.2 L 2.2 2.2 M 2.2 -2.2 L -2.2 2.2" fill="none" stroke="{fg_hex}" '
+            f'stroke-width="1.65" stroke-linecap="round"/></g>'
+        )
+    if key == "lock":
+        return (
+            f'<g transform="translate({fmt(mx)}, {fmt(my)})">'
+            f'<path d="M -1.8 -0.4 V -1.7 A 1.8 1.8 0 0 1 1.8 -1.7 V -0.4" fill="none" stroke="{fg_hex}" '
+            f'stroke-width="1.25" stroke-linecap="round"/>'
+            f'<rect x="-2.6" y="-0.4" width="5.2" height="3.8" rx="0.9" fill="{fg_hex}"/></g>'
+        )
+    if key == "clock":
+        return (
+            f'<g transform="translate({fmt(mx)}, {fmt(my)})">'
+            f'<circle cx="0" cy="0" r="3.2" fill="none" stroke="{fg_hex}" stroke-width="1.2"/>'
+            f'<path d="M 0 -1.8 V 0.2 L 1.4 1.1" fill="none" stroke="{fg_hex}" '
+            f'stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>'
+        )
+
+    if key == "info":
+        disp = "i"
+    elif key == "question":
+        disp = "?"
+    elif key in ("warn", "warning"):
+        disp = "!"
+    else:
+        disp = icon.strip()[:2]
+    fs_attr = ' style="font-size: 7.2px;"' if len(disp) >= 2 else ""
+    return (
+        f'<text class="missing-q-text" x="{fmt(mx)}" y="{fmt(my)}" '
+        f'dominant-baseline="central"{fs_attr}>{html.escape(disp)}</text>'
+    )
+
+
 def render_stations_layer(
     layout: ComputedLayout,
     tokens: Tokens,
@@ -433,7 +494,17 @@ def render_stations_layer(
                 f'dominant-baseline="central">{html.escape(st.badge)}</text>'
             )
 
-        if st.style == "missing" and sl.missing_badge_center is not None:
+        if sl.info_pill_center is not None and sl.info_pill_icon is not None:
+            mx, my = sl.info_pill_center
+            bg_hex = _resolve_info_pill_color(sl.info_pill_tone, tokens, theme)
+            glyph = _render_info_pill_glyph(sl.info_pill_icon, mx, my, surf.node_fill)
+            parts.append(
+                f'<g class="station-info-pill" data-icon="{html.escape(sl.info_pill_icon)}" '
+                f'data-tone="{html.escape(sl.info_pill_tone or "")}">'
+                f'<circle cx="{fmt(mx)}" cy="{fmt(my)}" r="6.5" fill="{bg_hex}"/>'
+                f"{glyph}</g>"
+            )
+        elif st.style == "missing" and sl.missing_badge_center is not None:
             mx, my = sl.missing_badge_center
             parts.append(
                 f'<circle class="missing-q-bg" cx="{fmt(mx)}" cy="{fmt(my)}" r="6.2"/>'

@@ -7,6 +7,7 @@ from rt_plot.layout import ComputedLayout, compute_layout
 from rt_plot.model import (
     Anchor,
     BundleOverride,
+    InfoPill,
     LayoutConfig,
     MapSpec,
     Station,
@@ -38,6 +39,7 @@ __all__ = [
     "ComputedLayout",
     "GridSpec",
     "ICONS",
+    "InfoPill",
     "LayoutConfig",
     "LineStyle",
     "LinkFamily",

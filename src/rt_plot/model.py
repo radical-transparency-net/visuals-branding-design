@@ -87,6 +87,14 @@ class BundleOverride:
 
 
 @dataclass(frozen=True)
+class InfoPill:
+    """Top-right circular status/info icon pill on a station hex."""
+
+    icon: str
+    tone: str | None = None
+
+
+@dataclass(frozen=True)
 class Station:
     """A hexagonal resource station anchored on the odd-r tullegrond lattice."""
 
@@ -98,6 +106,7 @@ class Station:
     state: str = "normal"  # "normal" | "dimmed" | "highlighted"
     badge: str | None = None
     badge_pos: str = "corner"  # "corner" | "top"
+    info_pill: InfoPill | bool | None = None  # None=auto(? on missing), False=hidden, InfoPill=explicit
     label: str = ""
     label_pos: str | None = "N"
     label_offset_xy: tuple[str | float, str | float] | None = None
@@ -239,6 +248,18 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
     elif badge_raw is not None:
         badge = str(badge_raw)
 
+    ip_raw = nd.get("info_pill")
+    info_pill: InfoPill | bool | None = None
+    if ip_raw is False:
+        info_pill = False
+    elif isinstance(ip_raw, dict):
+        icon_val = str(ip_raw.get("icon", "")).strip()
+        tone_raw = ip_raw.get("tone")
+        tone_val = str(tone_raw).strip() if tone_raw is not None and str(tone_raw).strip() else None
+        info_pill = InfoPill(icon=icon_val, tone=tone_val)
+    elif isinstance(ip_raw, str) and ip_raw.strip():
+        info_pill = InfoPill(icon=ip_raw.strip(), tone=None)
+
     lbl_raw = nd.get("label")
     label = ""
     label_pos: str | None = "N"
@@ -283,6 +304,7 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
         state=state,
         badge=badge,
         badge_pos=badge_pos,
+        info_pill=info_pill,
         label=label,
         label_pos=label_pos,
         label_offset_xy=label_offset_xy,
@@ -599,6 +621,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                 zraw["label_edge"] = lbl["edge"]
             if "side" in lbl:
                 zraw["label_side"] = lbl["side"]
+            if "pos" in lbl:
+                zraw["label_pos"] = lbl["pos"]
             if "at" in lbl:
                 zraw["label_t"] = lbl["at"]
             if "offset" in lbl:

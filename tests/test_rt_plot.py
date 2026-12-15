@@ -32,6 +32,11 @@ from rt_plot.lattice import (
     step_compass,
     trim_polyline_to_hexes,
 )
+from rt_plot import (
+    extend_icons,
+    merge_tokens,
+    serialize_map_yaml,
+)
 from rt_plot.model import _UniqueKeyLoader, load_map, parse_map_dict
 from rt_plot.render_legend import render_legend_svg
 from rt_plot.render_svg import render_map_svg
@@ -340,6 +345,132 @@ edges:
         self.assertFalse(rep_node.ok)
         self.assertIn("semantic", {i.code for i in rep_node.issues})
 
+    def test_anchors_pills_bulk_bundles_and_chevron_suppression(self) -> None:
+        spec = parse_map_dict(
+            {
+                "id": "pill-bundle-test",
+                "title": "Pill & Bundle Test",
+                "layout": {"label_style": "pill", "bundle_labels": "auto"},
+                "anchors": {
+                    "nw_fan": {"from": "hub", "step": "3NW"},
+                },
+                "bundles": {
+                    "named_grp": {"text": "rel=alternate", "count": 2},
+                },
+                "nodes": {
+                    "hub": {"at": [5, 6], "type": "resource+", "label": {"text": "weblink", "pos": "W", "style": "pill"}},
+                    "ls1": {"at": [0, 3], "type": "linkset"},
+                    "ls2": {"at": [2, 0], "type": "linkset"},
+                    "ls3": {"at": [4, 1], "type": "linkset"},
+                    "alt1": {"at": [10, 4], "type": "representation"},
+                    "alt2": {"at": [10, 8], "type": "representation"},
+                    "solo": {"at": [5, 10], "type": "pid?"},
+                },
+                "edges": {
+                    "hub->ls1": {"type": "rel/linkset", "route": ["@nw_fan"]},
+                    "hub->ls2": {"type": "rel/linkset", "route": ["@nw_fan"]},
+                    "hub->ls3": {"type": "rel/linkset", "route": ["@nw_fan"]},
+                    "hub->alt1": {"type": "rel/alternate", "route": ["4E"], "label": {"bundle": "named_grp", "seg": 0}},
+                    "hub->alt2": {"type": "rel/alternate", "route": ["4E"], "label": {"bundle": "named_grp", "seg": 0}},
+                    "hub->solo": {"type": "rel/canonical?", "label": {"bundle": False}},
+                },
+            },
+            self.tokens,
+        )
+        self.assertEqual(spec.stations["solo"].style, "missing")
+        self.assertEqual(spec.stations["hub"].label_style, "pill")
+        rep = validate_map(spec, self.tokens)
+        self.assertTrue(rep.strict_ok, msg=str(rep.issues))
+        assert rep.layout is not None
+        bundle_texts = sorted(bl.label.text for bl in rep.layout.bundle_labels)
+        self.assertEqual(bundle_texts, ["rel=alternate \u00d72", "rel=linkset \u00d73"])
+
+        # Solo edge keeps its own pill label, and no chevrons remain inside its pill OBB
+        solo_tl = [tl for tl in rep.layout.threads if tl.thread.tgt == "solo"][0]
+        self.assertIsNotNone(solo_tl.label)
+        assert solo_tl.label is not None
+        self.assertEqual(solo_tl.label.style, "pill")
+        self.assertIsNotNone(solo_tl.label.pill_rect)
+        for ch in solo_tl.chevrons:
+            self.assertFalse(circle_intersects_obb(ch.cx, ch.cy, 3.5, solo_tl.label.obb, pad=1.5))
+
+        svg_str = render_map_svg(spec, self.tokens, theme="light", layout=rep.layout)
+        self.assertIn("bundle-label-pill", svg_str)
+        self.assertIn("node-hex-missing", svg_str)
+        self.assertIn("station-label-pill", svg_str)
+
+    def test_custom_families_curie_top_badge_dimmed_focus_and_serialize_roundtrip(self) -> None:
+        custom_icons = extend_icons({"agent": '<circle class="icon-fill" cx="0" cy="0" r="4"/>'})
+        custom_tokens = merge_tokens(
+            self.tokens,
+            {
+                "node_types": {"agent": {"label": "Agent", "description": "Software agent"}},
+            },
+        )
+        spec = parse_map_dict(
+            {
+                "id": "prov-focus-test",
+                "title": "PROV & Focus",
+                "layout": {"label_style": "pill"},
+                "families": {
+                    "prov_flow": {
+                        "label": "PROV Flow",
+                        "relations": ["prov:wasInformedBy"],
+                        "light": "#a62c4b",
+                        "dark": "#f07896",
+                    }
+                },
+                "zones": {
+                    "z1": {
+                        "shape": "hex_hull",
+                        "nodes": ["a1", "a2"],
+                        "family": "prov_flow",
+                        "label": {"badge": "STEP", "text": "Flow", "style": "split_pill", "edge": "NE", "side": "outside"},
+                    }
+                },
+                "nodes": {
+                    "ag": {"at": [0, 2], "type": "agent", "badge": {"text": "AGENT", "pos": "top"}, "label": {"text": "wrx-long-name", "pos": "W", "max_chars": 8}},
+                    "a1": {"at": [4, 2], "type": "concept"},
+                    "a2": {"at": [9, 2], "type": "concept", "state": "dimmed"},
+                },
+                "edges": {
+                    "a1->ag": {"type": "prov:wasInformedBy"},
+                    "a2->a1": {"type": "prov:wasInformedBy", "state": "dimmed"},
+                },
+            },
+            custom_tokens,
+        )
+        rep = validate_map(spec, custom_tokens, icons=custom_icons)
+        self.assertTrue(rep.strict_ok, msg=str(rep.issues))
+        assert rep.layout is not None
+        self.assertEqual(rep.layout.stations["ag"].station.badge_pos, "top")
+        self.assertEqual(rep.layout.stations["ag"].label.text, "wrx-l...")
+
+        svg_focused = render_map_svg(
+            spec,
+            custom_tokens,
+            theme="dark",
+            layout=rep.layout,
+            icons=custom_icons,
+            focus={"stations": ["ag"]},
+        )
+        self.assertIn('data-station-id="ag"', svg_focused)
+        self.assertIn('data-zone-id="z1"', svg_focused)
+        self.assertIn("zone-split-pill", svg_focused)
+        self.assertIn('opacity="0.22"', svg_focused)
+
+        # Round-trip YAML serialization preserves canvas dimensions & thread geometry
+        yaml_text = serialize_map_yaml(spec)
+        reparsed = parse_map_dict(yaml.load(yaml_text, Loader=_UniqueKeyLoader), custom_tokens)
+        rep2 = validate_map(reparsed, custom_tokens, icons=custom_icons)
+        self.assertTrue(rep2.strict_ok, msg=str(rep2.issues))
+        assert rep2.layout is not None
+        self.assertEqual((rep2.layout.width, rep2.layout.height), (rep.layout.width, rep.layout.height))
+        self.assertEqual(
+            [tl.path_d for tl in rep2.layout.threads],
+            [tl.path_d for tl in rep.layout.threads],
+        )
+
 
 class CanonicalMapsIntegrationTests(unittest.TestCase):
     def test_all_pattern_maps_and_examples_pass_strict_and_render_valid_svg(self) -> None:
@@ -347,7 +478,7 @@ class CanonicalMapsIntegrationTests(unittest.TestCase):
         pattern_files = sorted((ROOT_DIR / "cartography" / "maps").glob("*.map.yaml"))
         example_files = sorted((ROOT_DIR / "cartography" / "examples").glob("*.map.yaml"))
         self.assertEqual(len(pattern_files), 9)
-        self.assertEqual(len(example_files), 3)
+        self.assertEqual(len(example_files), 5)
 
         for yaml_path in [*pattern_files, *example_files]:
             with self.subTest(map=yaml_path.name):

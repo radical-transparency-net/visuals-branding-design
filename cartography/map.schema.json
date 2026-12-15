@@ -38,6 +38,78 @@
               }
             }
           ]
+        },
+        "label_style": { "type": "string", "enum": ["halo", "pill"] },
+        "bundle_labels": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "type": "string", "enum": ["auto", "false"] }
+          ]
+        }
+      }
+    },
+    "families": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["light", "dark"],
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string" },
+          "relations": { "type": "array", "items": { "type": "string" } },
+          "light": { "type": "string" },
+          "dark": { "type": "string" }
+        }
+      }
+    },
+    "anchors": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/coord" },
+          {
+            "type": "object",
+            "required": ["at"],
+            "additionalProperties": false,
+            "properties": {
+              "at": { "$ref": "#/$defs/coord" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["from"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string", "minLength": 1 },
+              "step": { "$ref": "#/$defs/compassStep" },
+              "steps": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/compassStep" }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "bundles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string" },
+          "at": { "type": "number", "minimum": 0, "maximum": 1 },
+          "side": { "type": "string", "enum": ["top", "bottom", "left", "right"] },
+          "offset": { "$ref": "#/$defs/length" },
+          "style": { "type": "string", "enum": ["halo", "pill"] },
+          "count": {
+            "oneOf": [
+              { "type": "boolean", "const": false },
+              { "type": "integer", "minimum": 1 }
+            ]
+          },
+          "dx": { "type": "number" },
+          "dy": { "type": "number" }
         }
       }
     },
@@ -91,6 +163,14 @@
       "type": "string",
       "enum": ["left", "center", "right"]
     },
+    "visualState": {
+      "type": "string",
+      "enum": ["normal", "dimmed", "highlighted"]
+    },
+    "compassStep": {
+      "type": "string",
+      "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)?(NE|SE|NW|SW|N|S|E|W)$"
+    },
     "laneSlot": {
       "description": "1-based slot 'k/N' or numeric lane offset; ordered 1/N (left of travel / clockwise on departing hex rim) to N/N (right of travel).",
       "oneOf": [
@@ -106,13 +186,27 @@
         "at": { "$ref": "#/$defs/coord" },
         "type": {
           "type": "string",
-          "pattern": "^(resource|concept|representation|pid|profile|metadata|linkset|api|subset|catalog|sitemap|robots|version)[+-]?$"
+          "pattern": "^[a-z][a-z0-9_-]*[+-?]?$"
         },
         "style": {
           "type": "string",
-          "enum": ["normal", "hub", "deprecated"]
+          "enum": ["normal", "hub", "deprecated", "missing"]
         },
-        "badge": { "type": ["string", "integer"] },
+        "state": { "$ref": "#/$defs/visualState" },
+        "badge": {
+          "oneOf": [
+            { "type": ["string", "integer"] },
+            {
+              "type": "object",
+              "required": ["text"],
+              "additionalProperties": false,
+              "properties": {
+                "text": { "type": ["string", "integer"] },
+                "pos": { "type": "string", "enum": ["corner", "top"] }
+              }
+            }
+          ]
+        },
         "label": {
           "oneOf": [
             { "type": "string" },
@@ -143,7 +237,9 @@
                     }
                   ]
                 },
-                "align": { "$ref": "#/$defs/align" }
+                "align": { "$ref": "#/$defs/align" },
+                "style": { "type": "string", "enum": ["halo", "pill"] },
+                "max_chars": { "type": "integer", "minimum": 4 }
               }
             }
           ]
@@ -157,24 +253,12 @@
       "properties": {
         "type": { "type": "string", "minLength": 1 },
         "params": { "type": "string" },
-        "family": {
-          "type": "string",
-          "enum": [
-            "conformity",
-            "conneg",
-            "identity",
-            "description",
-            "structure",
-            "lifecycle",
-            "discovery",
-            "transport",
-            "deprecated"
-          ]
-        },
+        "family": { "type": "string", "minLength": 1 },
         "style": {
           "type": "string",
           "enum": ["declared", "inferred", "transport", "deprecated"]
         },
+        "state": { "$ref": "#/$defs/visualState" },
         "label": {
           "oneOf": [
             { "type": "boolean", "const": false },
@@ -199,7 +283,20 @@
                 "rotate": { "type": "boolean" },
                 "align": { "$ref": "#/$defs/align" },
                 "dx": { "type": "number" },
-                "dy": { "type": "number" }
+                "dy": { "type": "number" },
+                "style": { "type": "string", "enum": ["halo", "pill"] },
+                "bundle": {
+                  "oneOf": [
+                    { "type": "boolean", "const": false },
+                    { "type": "string", "minLength": 1 }
+                  ]
+                },
+                "count": {
+                  "oneOf": [
+                    { "type": "boolean", "const": false },
+                    { "type": "integer", "minimum": 1 }
+                  ]
+                }
               }
             }
           ]
@@ -209,10 +306,8 @@
           "items": {
             "oneOf": [
               { "type": "string", "const": "$" },
-              {
-                "type": "string",
-                "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)?(NE|SE|NW|SW|N|S|E|W)$"
-              },
+              { "type": "string", "pattern": "^@[a-zA-Z0-9_-]+$" },
+              { "$ref": "#/$defs/compassStep" },
               { "$ref": "#/$defs/coord" }
             ]
           }
@@ -276,6 +371,8 @@
           }
         },
         "shade": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "family": { "type": "string", "minLength": 1 },
+        "state": { "$ref": "#/$defs/visualState" },
         "label": {
           "oneOf": [
             { "type": "string" },
@@ -285,6 +382,8 @@
               "additionalProperties": false,
               "properties": {
                 "text": { "type": "string" },
+                "badge": { "type": "string" },
+                "style": { "type": "string", "enum": ["text", "split_pill"] },
                 "edge": {
                   "type": "string",
                   "enum": ["E", "SE", "SW", "W", "NW", "NE"]

@@ -129,37 +129,55 @@ def render_legend_svg(tokens: Tokens, theme: str = "light") -> str:
             f'<text class="legend-sub" x="{fmt(cx + 26)}" y="{fmt(cy + 8)}" dominant-baseline="central">{html.escape(ntype)}</text>'
         )
 
-    # Bottom-right station style modifiers: type+ (Hub) and type- (Deprecated)
-    icon_elems.append('<text class="legend-title" x="476" y="486">STATION MODIFIERS (type+ / type-)</text>')
+    # Bottom-right station style modifiers: type+ (Hub), type- (Deprecated), and type? (Missing)
+    icon_elems.append('<text class="legend-title" x="476" y="484">STATION MODIFIERS (type+ / type- / type?)</text>')
 
-    hx, hy = 497.0, 528.0
-    outer_verts = pointy_hex_vertices(hx, hy, hub_outer_r * 0.9)
-    inner_verts = pointy_hex_vertices(hx, hy, hub_r * 0.85)
+    hx, hy = 497.0, 520.0
+    outer_verts = pointy_hex_vertices(hx, hy, hub_outer_r * 0.85)
+    inner_verts = pointy_hex_vertices(hx, hy, hub_r * 0.8)
     icon_elems.append(f'<polygon class="hub-ring" points="{" ".join(f"{fmt(vx)},{fmt(vy)}" for vx, vy in outer_verts)}"/>')
     for vx, vy in outer_verts:
         icon_elems.append(f'<circle class="hub-pin" cx="{fmt(vx)}" cy="{fmt(vy)}" r="1.35"/>')
     icon_elems.append(f'<polygon class="node-hex" points="{" ".join(f"{fmt(vx)},{fmt(vy)}" for vx, vy in inner_verts)}"/>')
-    icon_elems.append(f'<g transform="translate({fmt(hx)}, {fmt(hy)}) scale(0.92)">{ICONS["concept"]}</g>')
+    icon_elems.append(f'<g transform="translate({fmt(hx)}, {fmt(hy)}) scale(0.88)">{ICONS["concept"]}</g>')
     icon_elems.append(
-        f'<text class="legend-text" x="{fmt(hx + 32)}" y="{fmt(hy - 6)}" dominant-baseline="central">Interchange Hub (type+)</text>'
+        f'<text class="legend-text" x="{fmt(hx + 30)}" y="{fmt(hy - 6)}" dominant-baseline="central">Interchange Hub (type+)</text>'
     )
     icon_elems.append(
-        f'<text class="legend-sub" x="{fmt(hx + 32)}" y="{fmt(hy + 9)}" dominant-baseline="central">Double lace rim (central anchor)</text>'
+        f'<text class="legend-sub" x="{fmt(hx + 30)}" y="{fmt(hy + 9)}" dominant-baseline="central">Double lace rim (anchor)</text>'
     )
 
-    dx_dep, dy_dep = 750.0, 528.0
-    dep_verts = pointy_hex_vertices(dx_dep, dy_dep, 16.5)
+    dx_dep, dy_dep = 750.0, 520.0
+    dep_verts = pointy_hex_vertices(dx_dep, dy_dep, 15.5)
     icon_elems.append(
         f'<polygon class="node-hex-deprecated" points="{" ".join(f"{fmt(vx)},{fmt(vy)}" for vx, vy in dep_verts)}"/>'
     )
     icon_elems.append(
-        f'<g transform="translate({fmt(dx_dep)}, {fmt(dy_dep)}) scale(0.92)" opacity="0.46">{ICONS["representation"]}</g>'
+        f'<g transform="translate({fmt(dx_dep)}, {fmt(dy_dep)}) scale(0.88)" opacity="0.46">{ICONS["representation"]}</g>'
     )
     icon_elems.append(
-        f'<text class="legend-text" x="{fmt(dx_dep + 26)}" y="{fmt(dy_dep - 6)}" dominant-baseline="central">Deprecated / Retired (type-)</text>'
+        f'<text class="legend-text" x="{fmt(dx_dep + 25)}" y="{fmt(dy_dep - 6)}" dominant-baseline="central">Deprecated (type-)</text>'
     )
     icon_elems.append(
-        f'<text class="legend-sub" x="{fmt(dx_dep + 26)}" y="{fmt(dy_dep + 9)}" dominant-baseline="central">Dashed rim + muted icon</text>'
+        f'<text class="legend-sub" x="{fmt(dx_dep + 25)}" y="{fmt(dy_dep + 9)}" dominant-baseline="central">Dashed crimson + muted</text>'
+    )
+
+    mx_pos, my_pos = 497.0, 566.0
+    miss_verts = pointy_hex_vertices(mx_pos, my_pos, 15.5)
+    icon_elems.append(
+        f'<polygon class="node-hex-missing" points="{" ".join(f"{fmt(vx)},{fmt(vy)}" for vx, vy in miss_verts)}"/>'
+    )
+    icon_elems.append(
+        f'<g transform="translate({fmt(mx_pos)}, {fmt(my_pos)}) scale(0.88)" opacity="0.42">{ICONS["pid"]}</g>'
+    )
+    qx, qy = mx_pos + 11.5, my_pos - 11.5
+    icon_elems.append(f'<circle class="missing-q-bg" cx="{fmt(qx)}" cy="{fmt(qy)}" r="5.5"/>')
+    icon_elems.append(f'<text class="missing-q-text" x="{fmt(qx)}" y="{fmt(qy)}" dominant-baseline="central">?</text>')
+    icon_elems.append(
+        f'<text class="legend-text" x="{fmt(mx_pos + 30)}" y="{fmt(my_pos - 6)}" dominant-baseline="central">Missing / Expected (type?)</text>'
+    )
+    icon_elems.append(
+        f'<text class="legend-sub" x="{fmt(mx_pos + 30)}" y="{fmt(my_pos + 9)}" dominant-baseline="central">Dashed muted rim + ? corner badge</text>'
     )
 
     css = render_theme_css(tokens, theme)

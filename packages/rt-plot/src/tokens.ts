@@ -64,17 +64,17 @@ export function parseTokens(raw: Record<string, unknown>): Tokens {
 
   const families: Record<string, LinkFamily> = {};
   for (const [famKey, famObj] of Object.entries(raw.families as Record<string, Record<string, unknown>>)) {
-    const rawRels = (famObj.types ?? famObj.relations ?? []) as string[];
+    const rawTypesList = (famObj.types ?? []) as string[];
     families[famKey] = {
       key: famKey,
       label: String(famObj.label),
-      relations: rawRels.map(String),
+      types: rawTypesList.map(String),
       light: String(famObj.light),
       dark: String(famObj.dark),
     };
   }
 
-  const rawTypes = (raw.node_types ?? raw.node_kinds ?? {}) as Record<string, Record<string, unknown>>;
+  const rawTypes = (raw.node_types ?? {}) as Record<string, Record<string, unknown>>;
   const nodeTypes: Record<string, NodeTypeSpec> = {};
   for (const [ntKey, ntObj] of Object.entries(rawTypes)) {
     nodeTypes[ntKey] = {
@@ -111,9 +111,9 @@ export function familyColor(family: LinkFamily, theme: ThemeMode): string {
 }
 
 export function resolveFamily(tokens: Tokens, rel: string): string {
-  const clean = rel.split(";")[0]?.replace(/rel=/g, "").trim() ?? "";
+  const clean = rel.trim();
   for (const [famKey, fam] of Object.entries(tokens.families)) {
-    if (fam.relations.includes(clean)) {
+    if (fam.types.includes(clean)) {
       return famKey;
     }
   }
@@ -165,11 +165,11 @@ export function mergeTokens(base: Tokens, overrides?: TokenOverrides | null): To
   if (overrides.families) {
     for (const [k, ov] of Object.entries(overrides.families)) {
       const b = families[k];
-      const rawRels = ov.types;
+      const rawTypesList = ov.types;
       families[k] = {
         key: k,
         label: ov.label ?? b?.label ?? k,
-        relations: rawRels ? rawRels.map(String) : (b?.relations ?? []),
+        types: rawTypesList ? rawTypesList.map(String) : (b?.types ?? []),
         light: ov.light ?? b?.light ?? "#1c4ed8",
         dark: ov.dark ?? b?.dark ?? "#729eff",
       };
@@ -177,7 +177,7 @@ export function mergeTokens(base: Tokens, overrides?: TokenOverrides | null): To
   }
 
   const nodeTypes: Record<string, NodeTypeSpec> = { ...base.nodeTypes };
-  const ntOv = overrides.nodeTypes ?? overrides.node_types;
+  const ntOv = overrides.nodeTypes;
   if (ntOv) {
     for (const [k, ov] of Object.entries(ntOv)) {
       const b = nodeTypes[k];
@@ -190,7 +190,7 @@ export function mergeTokens(base: Tokens, overrides?: TokenOverrides | null): To
   }
 
   const nodeStyles: Record<string, NodeStyleSpec> = { ...base.nodeStyles };
-  const nsOv = overrides.nodeStyles ?? overrides.node_styles;
+  const nsOv = overrides.nodeStyles;
   if (nsOv) {
     for (const [k, ov] of Object.entries(nsOv)) {
       const b = nodeStyles[k];

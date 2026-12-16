@@ -148,7 +148,7 @@ edges:
     assert.equal(decoded.yamlText, sampleYaml);
   });
 
-  it("computes zone label ghosts, resolves edge/side/offset drag, and persists station infoPill", () => {
+  it("computes zone label ghosts, resolves edge/side/offset drag, and persists station indicator", () => {
     let spec = parseMapYaml(`
 schema: rt-linkmap/v1
 id: zone-ghost-test

@@ -599,6 +599,57 @@ edges:
         self.assertFalse(rep_pos.ok)
         self.assertIn("semantic", {i.code for i in rep_pos.issues})
 
+        # Legacy token keys (`relations`, `node_kinds`) and `rel=...` prefixes are not accepted
+        import json
+        import tempfile
+
+        legacy_tokens_raw = {
+            "version": "0.0.0",
+            "grid": {
+                "r": 26.0,
+                "node_r": 18.5,
+                "hub_r": 21.5,
+                "hub_outer_r": 26.0,
+                "lane_step": 9.5,
+                "fillet_r": 14.0,
+                "chevron_step": 45.0,
+            },
+            "surfaces": {
+                "light": {
+                    "bg": "#ffffff",
+                    "card_bg": "#ffffff",
+                    "ink": "#000000",
+                    "muted": "#555555",
+                    "mesh_stroke": "#000000",
+                    "mesh_opacity": 0.1,
+                    "mesh_pin_opacity": 0.1,
+                    "node_fill": "#ffffff",
+                    "node_rim": "#000000",
+                    "zone_fill": "#000000",
+                    "zone_opacities": [0.05],
+                    "zone_border_opacity": 0.2,
+                    "halo": "#ffffff",
+                }
+            },
+            "styles": {
+                "declared": {"label": "Declared", "stroke_width": 2.5, "dasharray": None, "chevron_scale": 1.0}
+            },
+            "families": {
+                "legacy_fam": {"label": "Legacy", "relations": ["profile"], "light": "#111111", "dark": "#eeeeee"}
+            },
+            "node_kinds": {"resource": {"label": "Resource", "description": "Res"}},
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tok_path = Path(tmpdir) / "tokens.json"
+            tok_path.write_text(json.dumps(legacy_tokens_raw), encoding="utf-8")
+            parsed_toks = load_tokens(tok_path)
+            self.assertEqual(parsed_toks.families["legacy_fam"].types, ())
+            self.assertEqual(parsed_toks.node_types, {})
+
+        with self.assertRaises(KeyError):
+            self.tokens.resolve_family("rel=profile")
+        self.assertEqual(self.tokens.resolve_family("profile"), "conformity")
+
     def test_bridge_routes_theme_css_classes_ids_and_multi_svg_isolation(self) -> None:
         spec = parse_map_dict(
             {

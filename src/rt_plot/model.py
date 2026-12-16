@@ -720,8 +720,6 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                 zraw["label_rotate"] = bool(lbl["rotate"])
             if "align" in lbl and lbl["align"] in _ALIGN_TO_ANCHOR:
                 zraw["label_anchor"] = _ALIGN_TO_ANCHOR[lbl["align"]]
-        elif "label_pos" in zraw and zraw["label_pos"] is not None:
-            zraw["label_pos"] = _normalize_compass_pos(zraw["label_pos"])
         zones.append(Zone(id=str(zid), raw=zraw, css_classes=z_classes, html_id=z_html_id))
 
     edge_records: list[dict[str, Any]] = []

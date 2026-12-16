@@ -107,7 +107,7 @@ export const DEFAULT_TOKENS_RAW = {
   "families": {
     "conformity": {
       "label": "Conformity & Typing",
-      "relations": [
+      "types": [
         "profile",
         "http://schema.org/hasPart",
         "schema:hasPart",
@@ -118,7 +118,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "conneg": {
       "label": "Content Negotiation",
-      "relations": [
+      "types": [
         "alternate"
       ],
       "light": "#037599",
@@ -126,7 +126,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "identity": {
       "label": "Identity & Citation",
-      "relations": [
+      "types": [
         "cite-as",
         "self",
         "canonical"
@@ -136,7 +136,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "description": {
       "label": "Description & Service",
-      "relations": [
+      "types": [
         "describedby",
         "describes",
         "service-desc",
@@ -149,7 +149,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "structure": {
       "label": "Structure & Membership",
-      "relations": [
+      "types": [
         "collection",
         "item"
       ],
@@ -158,7 +158,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "lifecycle": {
       "label": "Lifecycle & Versioning",
-      "relations": [
+      "types": [
         "latest-version",
         "predecessor-version",
         "version-history"
@@ -168,7 +168,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "discovery": {
       "label": "Linksets & Discovery",
-      "relations": [
+      "types": [
         "linkset",
         "api-catalog",
         "rs:ln"
@@ -178,7 +178,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "transport": {
       "label": "HTTP & Crawl Mechanics",
-      "relations": [
+      "types": [
         "redirect",
         "robots",
         "loc"
@@ -188,7 +188,7 @@ export const DEFAULT_TOKENS_RAW = {
     },
     "deprecated": {
       "label": "Deprecated Anti-pattern",
-      "relations": [
+      "types": [
         "deprecated"
       ],
       "light": "#b4232c",

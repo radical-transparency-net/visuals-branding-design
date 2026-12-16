@@ -68,7 +68,7 @@ class LinkFamily:
 
     key: str
     label: str
-    relations: tuple[str, ...]
+    types: tuple[str, ...]
     light: str
     dark: str
 
@@ -111,10 +111,10 @@ class Tokens:
     node_styles: dict[str, NodeStyleSpec]
 
     def resolve_family(self, rel: str) -> str:
-        """Resolve a link relation token (or legacy `rel=...; ...` string) to a family key."""
-        clean = rel.split(";")[0].replace("rel=", "").strip()
+        """Resolve a link type/relation token to a family key."""
+        clean = rel.strip()
         for fam_key, fam in self.families.items():
-            if clean in fam.relations:
+            if clean in fam.types:
                 return fam_key
         if rel in self.families:
             return rel
@@ -190,16 +190,16 @@ def load_tokens(path: Path | None = None) -> Tokens:
 
     families: dict[str, LinkFamily] = {}
     for fam_key, fam in raw["families"].items():
-        rels = fam.get("types", fam.get("relations", ()))
+        fam_types = fam.get("types", ())
         families[fam_key] = LinkFamily(
             key=fam_key,
             label=str(fam["label"]),
-            relations=tuple(str(r) for r in rels),
+            types=tuple(str(r) for r in fam_types),
             light=str(fam["light"]),
             dark=str(fam["dark"]),
         )
 
-    raw_types = raw.get("node_types", raw.get("node_kinds", {}))
+    raw_types = raw.get("node_types", {})
     node_types: dict[str, NodeTypeSpec] = {}
     for nt_key, nt in raw_types.items():
         node_types[nt_key] = NodeTypeSpec(
@@ -288,11 +288,11 @@ def merge_tokens(base: Tokens, overrides: dict[str, Any] | None) -> Tokens:
     families = dict(base.families)
     for fam_key, fam_ov in (overrides.get("families") or {}).items():
         b_fam = families.get(fam_key)
-        rels = fam_ov.get("types", b_fam.relations if b_fam else ())
+        fam_types = fam_ov.get("types", b_fam.types if b_fam else ())
         families[fam_key] = LinkFamily(
             key=fam_key,
             label=str(fam_ov.get("label", b_fam.label if b_fam else fam_key)),
-            relations=tuple(str(r) for r in rels),
+            types=tuple(str(r) for r in fam_types),
             light=str(fam_ov.get("light", b_fam.light if b_fam else "#1c4ed8")),
             dark=str(fam_ov.get("dark", b_fam.dark if b_fam else "#729eff")),
         )

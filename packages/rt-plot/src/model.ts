@@ -704,8 +704,6 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
       if (typeof ld.align === "string" && ld.align in ALIGN_TO_ANCHOR) {
         zraw.label_anchor = ALIGN_TO_ANCHOR[ld.align];
       }
-    } else if (zraw.label_pos != null) {
-      zraw.label_pos = normalizeCompassPos(zraw.label_pos);
     }
     zones.push({ id: zid, raw: zraw, cssClasses: zClasses, htmlId: zHtmlId });
   }

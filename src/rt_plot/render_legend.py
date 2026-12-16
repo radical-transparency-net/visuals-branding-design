@@ -64,7 +64,7 @@ def render_legend_svg(tokens: Tokens, theme: str = "light") -> str:
         )
         fam_elems.append(f'<circle cx="{fmt(x1)}" cy="{fmt(y_cursor)}" r="2.5" fill="{fam_hex}"{fill_op_attr}/>')
 
-        rel_lines = _wrap_tokens(", ".join(fam.relations), max_chars=41)
+        rel_lines = _wrap_tokens(", ".join(fam.types), max_chars=41)
         title_y = y_cursor - (8.0 if len(rel_lines) > 1 else 6.0)
         fam_elems.append(
             f'<text class="legend-text" x="162" y="{fmt(title_y)}" dominant-baseline="central">{html.escape(fam.label)}</text>'

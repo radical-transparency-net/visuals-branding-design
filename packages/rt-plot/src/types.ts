@@ -51,7 +51,7 @@ export interface LineStyle {
 export interface LinkFamily {
   key: string;
   label: string;
-  relations: string[];
+  types: string[];
   light: string;
   dark: string;
 }
@@ -308,9 +308,7 @@ export interface TokenOverrides {
   grid?: Partial<GridSpec>;
   surfaces?: Record<string, Partial<SurfacePalette>>;
   styles?: Record<string, Partial<LineStyle>>;
-  families?: Record<string, Partial<LinkFamily> & { types?: string[]; light?: string; dark?: string }>;
+  families?: Record<string, Partial<LinkFamily>>;
   nodeTypes?: Record<string, Partial<NodeTypeSpec>>;
-  node_types?: Record<string, Partial<NodeTypeSpec>>;
   nodeStyles?: Record<string, Partial<NodeStyleSpec>>;
-  node_styles?: Record<string, Partial<NodeStyleSpec>>;
 }

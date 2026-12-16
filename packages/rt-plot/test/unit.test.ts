@@ -10,8 +10,10 @@ import {
   mergeTokens,
   parseMapObject,
   parseMapYaml,
+  parseTokens,
   renderLegendSvg,
   renderMapSvg,
+  resolveFamily,
   serializeMapYaml,
   stepCompass,
   validateMap,
@@ -285,6 +287,36 @@ edges:
       const legacyRep = validateMap(legacySpec);
       assert.equal(legacyRep.ok, false);
     }
+
+    // Legacy token keys (`relations`, `node_kinds`) and `rel=` stripping are not accepted
+    const parsedLegacyTokens = parseTokens({
+      version: "0.0.0",
+      grid: { r: 26, node_r: 18.5, hub_r: 21.5, hub_outer_r: 26, lane_step: 9.5, fillet_r: 14, chevron_step: 45 },
+      surfaces: {
+        light: {
+          bg: "#ffffff",
+          card_bg: "#ffffff",
+          ink: "#000000",
+          muted: "#555555",
+          mesh_stroke: "#000000",
+          mesh_opacity: 0.1,
+          mesh_pin_opacity: 0.1,
+          node_fill: "#ffffff",
+          node_rim: "#000000",
+          zone_fill: "#000000",
+          zone_opacities: [0.05],
+          zone_border_opacity: 0.2,
+          halo: "#ffffff",
+        },
+      },
+      styles: { declared: { label: "Declared", stroke_width: 2.5, dasharray: null, chevron_scale: 1 } },
+      families: { legacy_fam: { label: "Legacy", relations: ["profile"], light: "#111111", dark: "#eeeeee" } },
+      node_kinds: { resource: { label: "Resource", description: "Res" } },
+    });
+    assert.deepEqual(parsedLegacyTokens.families.legacy_fam!.types, []);
+    assert.deepEqual(parsedLegacyTokens.nodeTypes, {});
+    assert.throws(() => resolveFamily(DEFAULT_TOKENS, "rel=profile"), /Cannot resolve link family/);
+    assert.equal(resolveFamily(DEFAULT_TOKENS, "profile"), "conformity");
   });
 
   it("supports .. bridge routes, nested layout.label, theme.css, class/id, and multi-SVG isolation", async () => {

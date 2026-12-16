@@ -66,7 +66,7 @@ export function renderLegendSvg(
     famElems.push(renderChevron(0.5 * (x0 + x1) + 18.0, yCursor, 0.0, famHex, haloHex, st.chevronScale, st.opacity));
     famElems.push(`<circle cx="${fmt(x1)}" cy="${fmt(yCursor)}" r="2.5" fill="${famHex}"${fillOpAttr}/>`);
 
-    const relLines = wrapTokens(fam.relations.join(", "), 41);
+    const relLines = wrapTokens(fam.types.join(", "), 41);
     const titleY = yCursor - (relLines.length > 1 ? 8.0 : 6.0);
     famElems.push(
       `<text class="legend-text" x="162" y="${fmt(titleY)}" dominant-baseline="central">${escapeXml(fam.label)}</text>`,

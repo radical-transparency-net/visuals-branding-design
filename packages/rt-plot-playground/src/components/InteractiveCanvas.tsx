@@ -9,7 +9,6 @@ import {
   updateEdge,
   updateStation,
   updateZone,
-  upsertBundleOverride,
 } from "../core/mutations.js";
 import { computeZoneLabelGhosts } from "../core/zoneLabelMath.js";
 import type { Selection } from "../types/selection.js";
@@ -44,7 +43,7 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
 
   useEffect(() => {
     if (!inlineEdit) return;
-    if (inlineEdit.kind === "zone" && inlineEdit.isSplit && inlineEdit.focusField === "badge") {
+    if (inlineEdit.kind === "zone" && inlineEdit.hasBadgeField && inlineEdit.focusField === "badge") {
       inlineBadgeRef.current?.focus();
       inlineBadgeRef.current?.select();
     } else {
@@ -75,6 +74,7 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
         const tl = layout.threads[sel.index];
         const th = spec.threads[sel.index];
         if (!tl || !th) return;
+        const bl = tl.bundleId ? layout.bundleLabels.find((b) => b.id === tl.bundleId) : undefined;
         const midSpan = tl.spans[Math.floor(tl.spans.length / 2)];
         const mx = midSpan ? 0.5 * (midSpan[0][0] + midSpan[1][0]) : tl.dockPt[0];
         const my = midSpan ? 0.5 * (midSpan[0][1] + midSpan[1][1]) : tl.dockPt[1];
@@ -82,29 +82,17 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
           kind: "edge",
           index: sel.index,
           text: th.label,
-          svgX: tl.label?.x ?? mx,
-          svgY: tl.label?.y ?? my,
-        });
-      } else if (sel.kind === "bundle") {
-        const bl = layout.bundleLabels.find((b) => b.id === sel.id);
-        if (!bl) return;
-        const bOv = spec.bundles[sel.id];
-        const baseText = bOv?.text ?? bl.label.text;
-        setInlineEdit({
-          kind: "bundle",
-          id: sel.id,
-          text: baseText,
-          svgX: bl.label.x,
-          svgY: bl.label.y,
+          svgX: bl?.label.x ?? tl.label?.x ?? mx,
+          svgY: bl?.label.y ?? tl.label?.y ?? my,
         });
       } else if (sel.kind === "zone") {
         const zl = layout.zones.find((z) => String(z.spec.id ?? "") === sel.id);
         const zn = spec.zones.find((z) => z.id === sel.id);
         if (!zl || !zn) return;
         const zraw = zn.raw;
-        const isSplit = String(zraw.label_style ?? "") === "split_pill" || Boolean(zraw.label_badge);
+        const hasBadgeField = String(zraw.label_style ?? "normal") === "pill" || Boolean(zraw.label_badge);
         let focusField: "badge" | "text" = "text";
-        if (isSplit && zl.label?.pillRect && clickSvgPt) {
+        if (hasBadgeField && zl.label?.pillRect && clickSvgPt) {
           if (clickSvgPt[0] < zl.label.pillRect[0] + zl.label.splitBadgeW) {
             focusField = "badge";
           }
@@ -116,7 +104,7 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
           id: sel.id,
           text: String(zraw.label ?? ""),
           badge: String(zraw.label_badge ?? ""),
-          isSplit,
+          hasBadgeField,
           focusField,
           svgX: zl.label?.x ?? zcx,
           svgY: zl.label?.y ?? zcy,
@@ -133,25 +121,30 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
         props.onCommitSpec(updateStation(spec, state.id, { label: state.text }));
         props.onAnnounce?.(`Updated label for station ${state.id}`);
       } else if (state.kind === "edge") {
-        props.onCommitSpec(updateEdge(spec, state.index, { label: state.text }));
-        props.onAnnounce?.(`Updated label for edge #${state.index}`);
-      } else if (state.kind === "bundle") {
-        props.onCommitSpec(
-          upsertBundleOverride(spec, state.id, { text: state.text.trim() ? state.text : null }),
-        );
-        props.onAnnounce?.(`Updated label for bundle ${state.id}`);
+        const tl = layout.threads[state.index];
+        const bl = tl?.bundleId ? layout.bundleLabels.find((b) => b.id === tl.bundleId) : undefined;
+        if (bl && bl.threadIndices.length > 1) {
+          let nextSpec = spec;
+          for (const memberIdx of bl.threadIndices) {
+            nextSpec = updateEdge(nextSpec, memberIdx, { label: state.text });
+          }
+          props.onCommitSpec(nextSpec);
+          props.onAnnounce?.(`Updated label for ${bl.threadIndices.length} bundled edges`);
+        } else {
+          props.onCommitSpec(updateEdge(spec, state.index, { label: state.text }));
+          props.onAnnounce?.(`Updated label for edge #${state.index}`);
+        }
       } else if (state.kind === "zone") {
         const patch: Record<string, unknown> = { label: state.text };
-        if (state.isSplit || state.badge.trim()) {
+        if (state.hasBadgeField || state.badge.trim()) {
           patch.label_badge = state.badge.trim() || undefined;
-          patch.label_style = state.badge.trim() ? "split_pill" : "text";
         }
         props.onCommitSpec(updateZone(spec, state.id, patch));
         props.onAnnounce?.(`Updated label for zone ${state.id}`);
       }
       setInlineEdit(null);
     },
-    [spec, props],
+    [spec, layout, props],
   );
 
   const {
@@ -200,7 +193,7 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
 
       if (inEditable) return;
 
-      if (e.key === "F2" && selection && selection.kind !== "anchor") {
+      if (e.key === "F2" && selection) {
         e.preventDefault();
         openInlineForSelection(selection);
         return;
@@ -257,10 +250,9 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
         ? `Source: ${edgeDraft.srcId} — click cells for bends or click target station (Esc to cancel)`
         : "Click source station to start routing a new edge";
     }
-    if (tool === "add_anchor") return "Click any hex cell to place a reusable @anchor";
     if (tool === "draw_zone") return `Drag across hex cells to create a ${props.zoneDrawShape} zone`;
     if (tool === "focus") return "Click any station or zone to preview render-time focus dimming";
-    return "Drag zones (with contents), stations, anchors, or any label · Double-click any label to edit inline";
+    return "Drag zones (with contents), stations, waypoints, or any label · Double-click any label to edit inline";
   }, [activeLabelReadout, drag, selection, tool, edgeDraft, props.zoneDrawShape]);
 
   const draftPointsStr = useMemo(() => {
@@ -307,21 +299,19 @@ export function InteractiveCanvas(props: InteractiveCanvasProps) {
       : selection?.kind === "edge" && selection.labelActive
         ? selection.index
         : null;
-  const activeLabelEdge = activeEdgeIdxForGhosts !== null ? layout.threads[activeEdgeIdxForGhosts] : undefined;
+  const rawActiveEdge = activeEdgeIdxForGhosts !== null ? layout.threads[activeEdgeIdxForGhosts] : undefined;
+  const activeBundleFromEdge = rawActiveEdge?.bundleId
+    ? layout.bundleLabels.find((b) => b.id === rawActiveEdge.bundleId)
+    : undefined;
+  const activeLabelBundle =
+    drag?.kind === "bundle_label"
+      ? layout.bundleLabels.find((b) => b.id === drag.bundleId)
+      : activeBundleFromEdge;
+  const activeLabelEdge = activeLabelBundle ? undefined : rawActiveEdge;
   const edgeLabelGhosts = useMemo(
     () => (activeLabelEdge ? computeEdgeLabelGhosts(activeLabelEdge, layout.textScale) : []),
     [activeLabelEdge, layout.textScale],
   );
-
-  const activeBundleIdForGhosts =
-    drag?.kind === "bundle_label"
-      ? drag.bundleId
-      : selection?.kind === "bundle" && selection.labelActive
-        ? selection.id
-        : null;
-  const activeLabelBundle = activeBundleIdForGhosts
-    ? layout.bundleLabels.find((b) => b.id === activeBundleIdForGhosts)
-    : undefined;
   const bundleLabelGhosts = useMemo(
     () => (activeLabelBundle ? computeBundleLabelGhosts(activeLabelBundle, layout) : []),
     [activeLabelBundle, layout],

@@ -66,8 +66,9 @@ function serializeStation(st: Station): Record<string, unknown> {
     }
   }
 
-  if (st.label) {
+  if (st.label || st.labelBadge) {
     const isSimple =
+      st.labelBadge === null &&
       st.labelPos === "N" &&
       st.labelOffsetXY === null &&
       st.labelNudge[0] === "0px" &&
@@ -79,6 +80,7 @@ function serializeStation(st: Station): Record<string, unknown> {
       out.label = st.label;
     } else {
       const lbl: Record<string, unknown> = { text: st.label };
+      if (st.labelBadge !== null) lbl.badge = st.labelBadge;
       if (st.labelOffsetXY !== null) {
         lbl.pos = [...st.labelOffsetXY];
       } else if (st.labelNudge[0] !== "0px" || st.labelNudge[1] !== "0px") {
@@ -113,8 +115,8 @@ function serializeZone(zn: Zone): Record<string, unknown> {
   const zlabel = raw.label ?? "";
   if (zlabel || raw.label_badge) {
     const lbl: Record<string, unknown> = { text: String(zlabel) };
-    if ("label_badge" in raw) lbl.badge = raw.label_badge;
-    if ("label_style" in raw) lbl.style = raw.label_style;
+    if ("label_badge" in raw && raw.label_badge != null) lbl.badge = raw.label_badge;
+    if ("label_style" in raw && raw.label_style !== "normal") lbl.style = raw.label_style;
     if ("label_edge" in raw) lbl.edge = raw.label_edge;
     if ("label_side" in raw) lbl.side = raw.label_side;
     if ("label_pos" in raw) lbl.pos = raw.label_pos;
@@ -151,10 +153,11 @@ function serializeThread(th: Thread, layoutLabelStyle: string, layoutLabelRotate
     }
   }
 
-  if (th.label === "") {
+  if (th.label === "" && th.labelBadge === null) {
     out.label = false;
   } else {
     const lbl: Record<string, unknown> = { text: th.label };
+    if (th.labelBadge !== null) lbl.badge = th.labelBadge;
     if (th.labelSeg !== null && !th.rawRoute.includes("$")) lbl.seg = th.labelSeg;
     if (Math.abs(th.labelAt - 0.5) > 1e-6) lbl.at = th.labelAt;
     if (th.labelSide !== "top") lbl.side = th.labelSide;
@@ -178,7 +181,7 @@ function serializeThread(th: Thread, layoutLabelStyle: string, layoutLabelRotate
 function serializeFamily(fam: CustomFamilyInput): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (fam.label !== undefined) out.label = fam.label;
-  const typesVal = fam.types ?? fam.relations;
+  const typesVal = fam.types;
   if (typesVal !== undefined) out.types = [...typesVal];
   out.light = fam.light;
   out.dark = fam.dark;
@@ -206,33 +209,6 @@ export function mapSpecToObject(spec: MapSpec): Record<string, unknown> {
     }
     if (spec.themeCss) themeOut.css = spec.themeCss;
     doc.theme = themeOut;
-  }
-  if (Object.keys(spec.anchors).length > 0) {
-    const aOut: Record<string, unknown> = {};
-    for (const [aid, anc] of Object.entries(spec.anchors)) {
-      aOut[aid] = anc.raw !== undefined ? anc.raw : [numOrInt(anc.col), numOrInt(anc.row)];
-    }
-    doc.anchors = aOut;
-  }
-  if (Object.keys(spec.bundles).length > 0) {
-    const bOut: Record<string, unknown> = {};
-    for (const [bid, b] of Object.entries(spec.bundles)) {
-      const bd: Record<string, unknown> = {};
-      if (b.htmlId) bd.id = b.htmlId;
-      const bCls = serializeClasses(b.cssClasses);
-      if (bCls !== null) bd.class = bCls;
-      if (b.text != null) bd.text = b.text;
-      if (b.at != null) bd.at = b.at;
-      if (b.side != null) bd.side = b.side;
-      if (b.offset != null) bd.offset = b.offset;
-      if (b.rotate != null) bd.rotate = b.rotate;
-      if (b.style != null) bd.style = b.style;
-      if (b.count != null) bd.count = b.count;
-      if (Math.abs(b.dx) > 1e-6) bd.dx = b.dx;
-      if (Math.abs(b.dy) > 1e-6) bd.dy = b.dy;
-      bOut[bid] = bd;
-    }
-    doc.bundles = bOut;
   }
   if (spec.zones.length > 0) {
     const zOut: Record<string, unknown> = {};

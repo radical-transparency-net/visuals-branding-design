@@ -35,7 +35,7 @@ export function InlineLabelEditor(props: InlineLabelEditorProps) {
         commitInlineEdit(inlineEdit);
       }}
     >
-      {inlineEdit.kind === "zone" && inlineEdit.isSplit ? (
+      {inlineEdit.kind === "zone" && inlineEdit.hasBadgeField ? (
         <div className="inline-split-row">
           <input
             ref={inlineBadgeRef}

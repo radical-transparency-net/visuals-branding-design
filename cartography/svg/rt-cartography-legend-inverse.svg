@@ -33,13 +33,17 @@
   #rt-plot-legend-dark .pill-bg { fill: #0b1c30; stroke-width: 1.35; stroke-linejoin: round; }
   #rt-plot-legend-dark .pill-border { fill: none; stroke-width: 1.35; stroke-linejoin: round; }
   #rt-plot-legend-dark .pill-label-text { font-family: 'JetBrains Mono', 'Liberation Mono', ui-monospace, monospace; font-size: 10px; font-weight: 700; }
+  #rt-plot-legend-dark .pill-badge-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 10px; font-weight: 700; fill: #0b1c30; text-anchor: middle; }
   #rt-plot-legend-dark .pill-count-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 10px; font-weight: 700; fill: #0b1c30; text-anchor: middle; }
   #rt-plot-legend-dark .station-pill-rect { fill: #0b1c30; stroke: #eef4ff; stroke-width: 1.25; stroke-linejoin: round; }
-  #rt-plot-legend-dark .zone-split-bg { fill: #0b1c30; }
-  #rt-plot-legend-dark .zone-split-badge-bg { fill: #eef4ff; }
-  #rt-plot-legend-dark .zone-split-border { fill: none; stroke: #eef4ff; stroke-width: 1.25; }
-  #rt-plot-legend-dark .zone-split-badge-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; fill: #0b1c30; text-anchor: middle; }
-  #rt-plot-legend-dark .zone-split-label-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 9.5px; font-weight: 600; fill: #eef4ff; text-anchor: middle; }
+  #rt-plot-legend-dark .station-pill-border { fill: none; stroke: #eef4ff; stroke-width: 1.25; stroke-linejoin: round; }
+  #rt-plot-legend-dark .station-pill-badge-bg { fill: #eef4ff; }
+  #rt-plot-legend-dark .station-pill-badge-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; fill: #0b1c30; text-anchor: middle; }
+  #rt-plot-legend-dark .zone-pill-bg { fill: #0b1c30; }
+  #rt-plot-legend-dark .zone-pill-badge-bg { fill: #eef4ff; }
+  #rt-plot-legend-dark .zone-pill-border { fill: none; stroke: #eef4ff; stroke-width: 1.25; }
+  #rt-plot-legend-dark .zone-pill-badge-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; fill: #0b1c30; text-anchor: middle; }
+  #rt-plot-legend-dark .zone-pill-label-text { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 9.5px; font-weight: 600; fill: #eef4ff; text-anchor: middle; }
   #rt-plot-legend-dark .node-badge-bg { fill: #eef4ff; }
   #rt-plot-legend-dark .node-badge-text { font-family: 'JetBrains Mono', 'Liberation Mono', ui-monospace, monospace; font-size: 9px; font-weight: 700; fill: #0b1c30; text-anchor: middle; }
   #rt-plot-legend-dark .legend-title { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; fill: #eef4ff; }
@@ -50,100 +54,109 @@
   #rt-plot-legend-dark .family-conformity .thread-dock { fill: #729eff; }
   #rt-plot-legend-dark .family-conformity .pill-bg, #rt-plot-legend-dark .family-conformity .pill-border { stroke: #729eff; }
   #rt-plot-legend-dark .family-conformity .pill-label-text { fill: #729eff; }
+  #rt-plot-legend-dark .family-conformity .pill-badge-cap { fill: #729eff; }
   #rt-plot-legend-dark .family-conformity .pill-count-cap { fill: #729eff; }
   #rt-plot-legend-dark .family-conformity .rel-label { fill: #729eff; }
   #rt-plot-legend-dark .family-conformity .zone-box-tinted { fill: #729eff; stroke: #729eff; }
-  #rt-plot-legend-dark .family-conformity .zone-split-badge-bg { fill: #729eff; }
-  #rt-plot-legend-dark .family-conformity .zone-split-border { stroke: #729eff; }
-  #rt-plot-legend-dark .family-conformity .zone-split-label-text { fill: #729eff; }
+  #rt-plot-legend-dark .family-conformity .zone-pill-badge-bg { fill: #729eff; }
+  #rt-plot-legend-dark .family-conformity .zone-pill-border { stroke: #729eff; }
+  #rt-plot-legend-dark .family-conformity .zone-pill-label-text { fill: #729eff; }
   #rt-plot-legend-dark .family-conneg .thread-path { stroke: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .thread-chevron { fill: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .thread-dock { fill: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .pill-bg, #rt-plot-legend-dark .family-conneg .pill-border { stroke: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .pill-label-text { fill: #4cc9f0; }
+  #rt-plot-legend-dark .family-conneg .pill-badge-cap { fill: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .pill-count-cap { fill: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .rel-label { fill: #4cc9f0; }
   #rt-plot-legend-dark .family-conneg .zone-box-tinted { fill: #4cc9f0; stroke: #4cc9f0; }
-  #rt-plot-legend-dark .family-conneg .zone-split-badge-bg { fill: #4cc9f0; }
-  #rt-plot-legend-dark .family-conneg .zone-split-border { stroke: #4cc9f0; }
-  #rt-plot-legend-dark .family-conneg .zone-split-label-text { fill: #4cc9f0; }
+  #rt-plot-legend-dark .family-conneg .zone-pill-badge-bg { fill: #4cc9f0; }
+  #rt-plot-legend-dark .family-conneg .zone-pill-border { stroke: #4cc9f0; }
+  #rt-plot-legend-dark .family-conneg .zone-pill-label-text { fill: #4cc9f0; }
   #rt-plot-legend-dark .family-identity .thread-path { stroke: #43d1a8; }
   #rt-plot-legend-dark .family-identity .thread-chevron { fill: #43d1a8; }
   #rt-plot-legend-dark .family-identity .thread-dock { fill: #43d1a8; }
   #rt-plot-legend-dark .family-identity .pill-bg, #rt-plot-legend-dark .family-identity .pill-border { stroke: #43d1a8; }
   #rt-plot-legend-dark .family-identity .pill-label-text { fill: #43d1a8; }
+  #rt-plot-legend-dark .family-identity .pill-badge-cap { fill: #43d1a8; }
   #rt-plot-legend-dark .family-identity .pill-count-cap { fill: #43d1a8; }
   #rt-plot-legend-dark .family-identity .rel-label { fill: #43d1a8; }
   #rt-plot-legend-dark .family-identity .zone-box-tinted { fill: #43d1a8; stroke: #43d1a8; }
-  #rt-plot-legend-dark .family-identity .zone-split-badge-bg { fill: #43d1a8; }
-  #rt-plot-legend-dark .family-identity .zone-split-border { stroke: #43d1a8; }
-  #rt-plot-legend-dark .family-identity .zone-split-label-text { fill: #43d1a8; }
+  #rt-plot-legend-dark .family-identity .zone-pill-badge-bg { fill: #43d1a8; }
+  #rt-plot-legend-dark .family-identity .zone-pill-border { stroke: #43d1a8; }
+  #rt-plot-legend-dark .family-identity .zone-pill-label-text { fill: #43d1a8; }
   #rt-plot-legend-dark .family-description .thread-path { stroke: #97c95c; }
   #rt-plot-legend-dark .family-description .thread-chevron { fill: #97c95c; }
   #rt-plot-legend-dark .family-description .thread-dock { fill: #97c95c; }
   #rt-plot-legend-dark .family-description .pill-bg, #rt-plot-legend-dark .family-description .pill-border { stroke: #97c95c; }
   #rt-plot-legend-dark .family-description .pill-label-text { fill: #97c95c; }
+  #rt-plot-legend-dark .family-description .pill-badge-cap { fill: #97c95c; }
   #rt-plot-legend-dark .family-description .pill-count-cap { fill: #97c95c; }
   #rt-plot-legend-dark .family-description .rel-label { fill: #97c95c; }
   #rt-plot-legend-dark .family-description .zone-box-tinted { fill: #97c95c; stroke: #97c95c; }
-  #rt-plot-legend-dark .family-description .zone-split-badge-bg { fill: #97c95c; }
-  #rt-plot-legend-dark .family-description .zone-split-border { stroke: #97c95c; }
-  #rt-plot-legend-dark .family-description .zone-split-label-text { fill: #97c95c; }
+  #rt-plot-legend-dark .family-description .zone-pill-badge-bg { fill: #97c95c; }
+  #rt-plot-legend-dark .family-description .zone-pill-border { stroke: #97c95c; }
+  #rt-plot-legend-dark .family-description .zone-pill-label-text { fill: #97c95c; }
   #rt-plot-legend-dark .family-structure .thread-path { stroke: #f09a4e; }
   #rt-plot-legend-dark .family-structure .thread-chevron { fill: #f09a4e; }
   #rt-plot-legend-dark .family-structure .thread-dock { fill: #f09a4e; }
   #rt-plot-legend-dark .family-structure .pill-bg, #rt-plot-legend-dark .family-structure .pill-border { stroke: #f09a4e; }
   #rt-plot-legend-dark .family-structure .pill-label-text { fill: #f09a4e; }
+  #rt-plot-legend-dark .family-structure .pill-badge-cap { fill: #f09a4e; }
   #rt-plot-legend-dark .family-structure .pill-count-cap { fill: #f09a4e; }
   #rt-plot-legend-dark .family-structure .rel-label { fill: #f09a4e; }
   #rt-plot-legend-dark .family-structure .zone-box-tinted { fill: #f09a4e; stroke: #f09a4e; }
-  #rt-plot-legend-dark .family-structure .zone-split-badge-bg { fill: #f09a4e; }
-  #rt-plot-legend-dark .family-structure .zone-split-border { stroke: #f09a4e; }
-  #rt-plot-legend-dark .family-structure .zone-split-label-text { fill: #f09a4e; }
+  #rt-plot-legend-dark .family-structure .zone-pill-badge-bg { fill: #f09a4e; }
+  #rt-plot-legend-dark .family-structure .zone-pill-border { stroke: #f09a4e; }
+  #rt-plot-legend-dark .family-structure .zone-pill-label-text { fill: #f09a4e; }
   #rt-plot-legend-dark .family-lifecycle .thread-path { stroke: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .thread-chevron { fill: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .thread-dock { fill: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .pill-bg, #rt-plot-legend-dark .family-lifecycle .pill-border { stroke: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .pill-label-text { fill: #f07896; }
+  #rt-plot-legend-dark .family-lifecycle .pill-badge-cap { fill: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .pill-count-cap { fill: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .rel-label { fill: #f07896; }
   #rt-plot-legend-dark .family-lifecycle .zone-box-tinted { fill: #f07896; stroke: #f07896; }
-  #rt-plot-legend-dark .family-lifecycle .zone-split-badge-bg { fill: #f07896; }
-  #rt-plot-legend-dark .family-lifecycle .zone-split-border { stroke: #f07896; }
-  #rt-plot-legend-dark .family-lifecycle .zone-split-label-text { fill: #f07896; }
+  #rt-plot-legend-dark .family-lifecycle .zone-pill-badge-bg { fill: #f07896; }
+  #rt-plot-legend-dark .family-lifecycle .zone-pill-border { stroke: #f07896; }
+  #rt-plot-legend-dark .family-lifecycle .zone-pill-label-text { fill: #f07896; }
   #rt-plot-legend-dark .family-discovery .thread-path { stroke: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .thread-chevron { fill: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .thread-dock { fill: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .pill-bg, #rt-plot-legend-dark .family-discovery .pill-border { stroke: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .pill-label-text { fill: #c98bdb; }
+  #rt-plot-legend-dark .family-discovery .pill-badge-cap { fill: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .pill-count-cap { fill: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .rel-label { fill: #c98bdb; }
   #rt-plot-legend-dark .family-discovery .zone-box-tinted { fill: #c98bdb; stroke: #c98bdb; }
-  #rt-plot-legend-dark .family-discovery .zone-split-badge-bg { fill: #c98bdb; }
-  #rt-plot-legend-dark .family-discovery .zone-split-border { stroke: #c98bdb; }
-  #rt-plot-legend-dark .family-discovery .zone-split-label-text { fill: #c98bdb; }
+  #rt-plot-legend-dark .family-discovery .zone-pill-badge-bg { fill: #c98bdb; }
+  #rt-plot-legend-dark .family-discovery .zone-pill-border { stroke: #c98bdb; }
+  #rt-plot-legend-dark .family-discovery .zone-pill-label-text { fill: #c98bdb; }
   #rt-plot-legend-dark .family-transport .thread-path { stroke: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .thread-chevron { fill: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .thread-dock { fill: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .pill-bg, #rt-plot-legend-dark .family-transport .pill-border { stroke: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .pill-label-text { fill: #9aa6ba; }
+  #rt-plot-legend-dark .family-transport .pill-badge-cap { fill: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .pill-count-cap { fill: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .rel-label { fill: #9aa6ba; }
   #rt-plot-legend-dark .family-transport .zone-box-tinted { fill: #9aa6ba; stroke: #9aa6ba; }
-  #rt-plot-legend-dark .family-transport .zone-split-badge-bg { fill: #9aa6ba; }
-  #rt-plot-legend-dark .family-transport .zone-split-border { stroke: #9aa6ba; }
-  #rt-plot-legend-dark .family-transport .zone-split-label-text { fill: #9aa6ba; }
+  #rt-plot-legend-dark .family-transport .zone-pill-badge-bg { fill: #9aa6ba; }
+  #rt-plot-legend-dark .family-transport .zone-pill-border { stroke: #9aa6ba; }
+  #rt-plot-legend-dark .family-transport .zone-pill-label-text { fill: #9aa6ba; }
   #rt-plot-legend-dark .family-deprecated .thread-path { stroke: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .thread-chevron { fill: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .thread-dock { fill: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .pill-bg, #rt-plot-legend-dark .family-deprecated .pill-border { stroke: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .pill-label-text { fill: #f2747c; }
+  #rt-plot-legend-dark .family-deprecated .pill-badge-cap { fill: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .pill-count-cap { fill: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .rel-label { fill: #f2747c; }
   #rt-plot-legend-dark .family-deprecated .zone-box-tinted { fill: #f2747c; stroke: #f2747c; }
-  #rt-plot-legend-dark .family-deprecated .zone-split-badge-bg { fill: #f2747c; }
-  #rt-plot-legend-dark .family-deprecated .zone-split-border { stroke: #f2747c; }
-  #rt-plot-legend-dark .family-deprecated .zone-split-label-text { fill: #f2747c; }
+  #rt-plot-legend-dark .family-deprecated .zone-pill-badge-bg { fill: #f2747c; }
+  #rt-plot-legend-dark .family-deprecated .zone-pill-border { stroke: #f2747c; }
+  #rt-plot-legend-dark .family-deprecated .zone-pill-label-text { fill: #f2747c; }
   </style>
   <defs>
     <radialGradient id="mesh-vignette-rt-plot-legend-dark" cx="50%" cy="50%" r="65%">

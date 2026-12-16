@@ -725,13 +725,13 @@ select.ctrl-select:hover:not(:disabled) {
   color: #ffffff;
 }
 
-.info-pill-grid {
+.indicator-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.28rem;
 }
 
-.info-pill-btn {
+.indicator-btn {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
@@ -747,12 +747,12 @@ select.ctrl-select:hover:not(:disabled) {
   font-weight: 700;
 }
 
-.info-pill-btn:hover {
+.indicator-btn:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-.info-pill-btn.active {
+.indicator-btn.active {
   border-color: var(--accent-btn);
   background: var(--accent-btn);
   color: #ffffff;

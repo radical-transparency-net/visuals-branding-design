@@ -28,7 +28,7 @@ export function ZoneInspector({
   const zraw = zone.raw;
   const zShape = String(zraw.shape ?? "hex_hull") as "hex_hull" | "hex" | "rect";
   const zNodes = new Set((zraw.nodes as string[] | undefined) ?? []);
-  const zStyle = String(zraw.label_style ?? (zraw.label_badge ? "split_pill" : "text"));
+  const zStyle = String(zraw.label_style ?? "normal");
   const zSide = (String(zraw.label_side ?? "inside") === "outside" ? "outside" : "inside") as
     | "inside"
     | "outside";
@@ -302,7 +302,7 @@ export function ZoneInspector({
               />
             </div>
             <div className="field">
-              <label htmlFor="zone-lbl-badge">Split Badge</label>
+              <label htmlFor="zone-lbl-badge">Label Badge</label>
               <input
                 id="zone-lbl-badge"
                 type="text"
@@ -312,7 +312,6 @@ export function ZoneInspector({
                   onCommitSpec(
                     updateZone(spec, zone.id, {
                       label_badge: e.target.value || undefined,
-                      label_style: e.target.value ? "split_pill" : zraw.label_style,
                     }),
                     { coalesceKey: `z-badge-${zone.id}` },
                   )
@@ -326,13 +325,13 @@ export function ZoneInspector({
               <label htmlFor="zone-lbl-style">Label Style</label>
               <select
                 id="zone-lbl-style"
-                value={String(zraw.label_style ?? "text")}
+                value={zStyle}
                 onChange={(e) =>
                   onCommitSpec(updateZone(spec, zone.id, { label_style: e.target.value }))
                 }
               >
-                <option value="text">text</option>
-                <option value="split_pill">split_pill</option>
+                <option value="normal">normal</option>
+                <option value="pill">pill</option>
               </select>
             </div>
             <div className="field">

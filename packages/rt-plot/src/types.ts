@@ -89,35 +89,11 @@ export interface LayoutConfig {
   bundleLabels: "false" | "auto";
 }
 
-export interface Anchor {
-  id: string;
-  col: number;
-  row: number;
-  raw?: unknown;
-}
-
-export interface BundleOverride {
-  id: string;
-  text?: string | null;
-  at?: number | null;
-  side?: string | null;
-  offset?: LengthValue | null;
-  rotate?: boolean | null;
-  style?: LabelStyle | null;
-  count?: number | false | null;
-  dx: number;
-  dy: number;
-  cssClasses: string[];
-  htmlId: string | null;
-}
-
 export interface Indicator {
   icon: string;
   tone: string | null;
   pos: CompassPos;
 }
-
-export type InfoPill = Indicator;
 
 export interface Station {
   id: string;
@@ -131,6 +107,7 @@ export interface Station {
   badgePosExplicit: boolean;
   indicator: Indicator | false | null;
   label: string;
+  labelBadge: string | null;
   labelPos: string | null;
   labelOffsetXY: [LengthValue, LengthValue] | null;
   labelNudge: [LengthValue, LengthValue];
@@ -163,10 +140,9 @@ export interface Thread {
   labelDx: number;
   labelDy: number;
   labelStyle: LabelStyle;
+  labelBadge: string | null;
   labelBundle: string | null;
   labelCount: number | false | null;
-  firstAnchor: string | null;
-  lastAnchor: string | null;
   rawRoute: unknown[];
   cssClasses: string[];
   htmlId: string | null;
@@ -182,7 +158,6 @@ export interface Zone {
 export interface CustomFamilyInput {
   label?: string;
   types?: string[];
-  relations?: string[];
   light: string;
   dark: string;
 }
@@ -192,8 +167,6 @@ export interface MapSpec {
   title: string;
   schema: string;
   layout: LayoutConfig;
-  anchors: Record<string, Anchor>;
-  bundles: Record<string, BundleOverride>;
   customFamilies: Record<string, CustomFamilyInput>;
   themeCss: string | null;
   cssClasses: string[];
@@ -219,7 +192,7 @@ export interface LabelLayout {
   transform: string;
   lineHeight: number;
   obb: OrientedBoxData;
-  style: "normal" | "pill" | "split_pill";
+  style: LabelStyle;
   pillRect: [number, number, number, number] | null;
   badgeText: string | null;
   splitBadgeW: number;

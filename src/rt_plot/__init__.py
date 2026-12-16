@@ -5,10 +5,7 @@ from __future__ import annotations
 from rt_plot.icons import ICONS, export_icons_json, extend_icons
 from rt_plot.layout import ComputedLayout, compute_layout
 from rt_plot.model import (
-    Anchor,
-    BundleOverride,
     Indicator,
-    InfoPill,
     LayoutConfig,
     MapSpec,
     Station,
@@ -35,13 +32,10 @@ from rt_plot.tokens import (
 from rt_plot.validate import ValidationIssue, ValidationReport, validate_map
 
 __all__ = [
-    "Anchor",
-    "BundleOverride",
     "ComputedLayout",
     "GridSpec",
     "ICONS",
     "Indicator",
-    "InfoPill",
     "LayoutConfig",
     "LineStyle",
     "LinkFamily",

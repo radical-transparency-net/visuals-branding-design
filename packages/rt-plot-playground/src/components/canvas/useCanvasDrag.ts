@@ -8,18 +8,15 @@ import {
   resolveStationLabelDrag,
 } from "../../core/labelDragMath.js";
 import {
-  addAnchor,
   addEdge,
   addStation,
   addZone,
-  moveAnchor,
   moveEdgeWaypoint,
   moveStation,
   moveZoneWithContents,
   updateEdge,
   updateStation,
   updateZone,
-  upsertBundleOverride,
 } from "../../core/mutations.js";
 import { defaultZoneLabelOffsetPx, resolveZoneLabelDrag } from "../../core/zoneLabelMath.js";
 import {
@@ -80,16 +77,6 @@ export function useCanvasDrag({
       props.onCommitSpec(res.spec);
       props.onSelect({ kind: "station", id: res.stationId });
       props.onAnnounce?.(`Added station ${res.stationId} at ${cell[0]}, ${cell[1]}`);
-      return;
-    }
-
-    if (tool === "add_anchor") {
-      let i = 1;
-      while (`anchor_${i}` in spec.anchors) i++;
-      const aid = `anchor_${i}`;
-      props.onCommitSpec(addAnchor(spec, aid, cell[0], cell[1]));
-      props.onSelect({ kind: "anchor", id: aid });
-      props.onAnnounce?.(`Added anchor ${aid} at ${cell[0]}, ${cell[1]}`);
       return;
     }
 
@@ -210,17 +197,19 @@ export function useCanvasDrag({
       if (!svgPt || !bl) return;
       const res = resolveBundleLabelDrag(svgPt, bl, layout);
       if (!res) return;
+      const leadIdx = bl.threadIndices[0] ?? drag.leadEdgeIndex;
       setDrag({
         kind: "bundle_label",
         bundleId: drag.bundleId,
+        leadEdgeIndex: leadIdx,
         moved: true,
         activeGhostKey: res.activeGhostKey,
         guideFrom: res.anchorPt,
         guideTo: res.labelPt,
         readout: res.readoutText,
-        lastOverride: res.override,
+        lastPatch: res.patch,
       });
-      props.onPreviewSpec(upsertBundleOverride(spec, drag.bundleId, res.override));
+      props.onPreviewSpec(updateEdge(spec, leadIdx, res.patch));
       return;
     }
 
@@ -240,14 +229,6 @@ export function useCanvasDrag({
       if (cell[0] !== drag.curCol || cell[1] !== drag.curRow) {
         setDrag({ ...drag, curCol: cell[0], curRow: cell[1], moved: true });
         props.onPreviewSpec(moveStation(spec, drag.id, cell[0], cell[1]));
-      }
-      return;
-    }
-
-    if (drag.kind === "anchor") {
-      if (cell[0] !== drag.curCol || cell[1] !== drag.curRow) {
-        setDrag({ ...drag, curCol: cell[0], curRow: cell[1], moved: true });
-        props.onPreviewSpec(moveAnchor(spec, drag.id, cell[0], cell[1]));
       }
       return;
     }
@@ -291,9 +272,6 @@ export function useCanvasDrag({
     } else if (drag.kind === "station" && drag.moved) {
       props.onCommitSpec(moveStation(spec, drag.id, drag.curCol, drag.curRow));
       props.onAnnounce?.(`Moved station ${drag.id} to ${drag.curCol}, ${drag.curRow}`);
-    } else if (drag.kind === "anchor" && drag.moved) {
-      props.onCommitSpec(moveAnchor(spec, drag.id, drag.curCol, drag.curRow));
-      props.onAnnounce?.(`Moved anchor ${drag.id} to ${drag.curCol}, ${drag.curRow}`);
     } else if (drag.kind === "waypoint" && drag.moved) {
       props.onCommitSpec(moveEdgeWaypoint(spec, drag.edgeIndex, drag.wpIndex, drag.curCol, drag.curRow));
     } else if (drag.kind === "rect_corner" && drag.moved) {
@@ -310,10 +288,10 @@ export function useCanvasDrag({
       props.onCommitSpec(applyEdgeLabelPosition(spec, drag.edgeIndex, drag.lastResult));
       props.onSelect({ kind: "edge", index: drag.edgeIndex, labelActive: true });
       if (drag.readout) props.onAnnounce?.(`Moved edge label: ${drag.readout}`);
-    } else if (drag.kind === "bundle_label" && drag.moved && drag.lastOverride) {
-      props.onCommitSpec(upsertBundleOverride(spec, drag.bundleId, drag.lastOverride));
-      props.onSelect({ kind: "bundle", id: drag.bundleId, labelActive: true });
-      if (drag.readout) props.onAnnounce?.(`Moved bundle label: ${drag.readout}`);
+    } else if (drag.kind === "bundle_label" && drag.moved && drag.lastPatch) {
+      props.onCommitSpec(updateEdge(spec, drag.leadEdgeIndex, drag.lastPatch));
+      props.onSelect({ kind: "edge", index: drag.leadEdgeIndex, labelActive: true });
+      if (drag.readout) props.onAnnounce?.(`Moved bundled label: ${drag.readout}`);
     } else if (drag.kind === "draw_zone") {
       const cMin = Math.min(drag.startCol, drag.curCol);
       const cMax = Math.max(drag.startCol, drag.curCol);
@@ -415,7 +393,7 @@ export function useCanvasDrag({
 
     const zraw = foundZone.raw;
     const zShape = String(zraw.shape ?? "hex_hull");
-    const zStyle = String(zraw.label_style ?? (zraw.label_badge ? "split_pill" : "text"));
+    const zStyle = String(zraw.label_style ?? "normal");
     const side = (String(zraw.label_side ?? "inside") === "outside" ? "outside" : "inside") as "inside" | "outside";
     const dxCell = Math.sqrt(3) * layout.gridR;
     const defaultOff = defaultZoneLabelOffsetPx(zStyle, side, layout.textScale, zShape === "rect" ? "rect" : "poly");

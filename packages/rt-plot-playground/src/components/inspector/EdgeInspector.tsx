@@ -10,7 +10,6 @@ import {
   compactifyEdgeRoute,
   deleteEdge,
   deleteEdgeWaypoint,
-  promoteWaypointToAnchor,
   setEdgeDollarSpan,
   updateEdge,
 } from "../../core/mutations.js";
@@ -39,6 +38,9 @@ export function EdgeInspector({
 }) {
   const [newStepStr, setNewStepStr] = useState("2E");
   const th = thread;
+  const tl = layout.threads[th.index];
+  const activeBundle = tl?.bundleId ? layout.bundleLabels.find((b) => b.id === tl.bundleId) : undefined;
+  const isBundleLead = activeBundle ? activeBundle.threadIndices[0] === th.index : false;
   const rawRoute = th.rawRoute.length > 0 ? th.rawRoute : th.route.map(([c, r]) => [c, r]);
   let wpCounter = -1;
 
@@ -246,7 +248,6 @@ export function EdgeInspector({
             const isMarker = isDollar || isGap;
             if (!isMarker) wpCounter++;
             const curWp = wpCounter;
-            const isAnchorRef = typeof step === "string" && step.startsWith("@");
             const stepText = Array.isArray(step) ? `${step[0]}, ${step[1]}` : String(step);
 
             return (
@@ -296,20 +297,6 @@ export function EdgeInspector({
                     }
                   }}
                 />
-                {!isMarker && !isAnchorRef && (
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-label={`Promote waypoint ${curWp} to anchor`}
-                    title="Promote waypoint to reusable @anchor"
-                    onClick={() => {
-                      const res = promoteWaypointToAnchor(spec, th.index, curWp);
-                      onCommitSpec(res.spec);
-                    }}
-                  >
-                    @
-                  </button>
-                )}
                 <button
                   type="button"
                   className="btn danger"
@@ -338,7 +325,7 @@ export function EdgeInspector({
               type="text"
               aria-label="New route step"
               value={newStepStr}
-              placeholder="e.g. 2NE, .., @anchor, or $"
+              placeholder="e.g. 2NE, .., or $"
               style={{
                 flex: 1,
                 fontFamily: "var(--font-mono)",
@@ -389,35 +376,73 @@ export function EdgeInspector({
               {labelActive ? "Hide Ghosts" : "Place on Canvas"}
             </button>
           </h4>
+          {activeBundle && (
+            <div className="field" style={{ fontSize: "0.75rem", color: "var(--muted)", marginBottom: "0.5rem" }}>
+              Bundled ({activeBundle.count} edges) ·{" "}
+              {isBundleLead ? (
+                <span>Lead edge controls shared bundle placement, style &amp; count.</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    onSelect({ kind: "edge", index: activeBundle.threadIndices[0]!, labelActive })
+                  }
+                >
+                  Select lead edge #{activeBundle.threadIndices[0]}
+                </button>
+              )}
+            </div>
+          )}
           <label className="check-row" htmlFor="edge-lbl-suppress">
             <input
               id="edge-lbl-suppress"
               type="checkbox"
-              checked={th.label === ""}
+              checked={th.label === "" && th.labelBadge === null}
               onChange={(e) =>
                 onCommitSpec(
                   updateEdge(spec, th.index, {
                     label: e.target.checked ? "" : th.rawType.replace("/", "="),
+                    ...(e.target.checked ? { labelBadge: null } : {}),
                   }),
                 )
               }
             />
             Suppress label (`label: false`)
           </label>
-          {th.label !== "" && (
+          {(th.label !== "" || th.labelBadge !== null) && (
             <>
-              <div className="field">
-                <label htmlFor="edge-lbl-text">Text</label>
-                <input
-                  id="edge-lbl-text"
-                  type="text"
-                  value={th.label}
-                  onChange={(e) =>
-                    onCommitSpec(updateEdge(spec, th.index, { label: e.target.value }), {
-                      coalesceKey: `edge-lbl-${th.index}`,
-                    })
-                  }
-                />
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor="edge-lbl-text">Text</label>
+                  <input
+                    id="edge-lbl-text"
+                    type="text"
+                    value={th.label}
+                    onChange={(e) =>
+                      onCommitSpec(updateEdge(spec, th.index, { label: e.target.value }), {
+                        coalesceKey: `edge-lbl-${th.index}`,
+                      })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edge-lbl-badge">Badge</label>
+                  <input
+                    id="edge-lbl-badge"
+                    type="text"
+                    value={th.labelBadge ?? ""}
+                    placeholder="optional"
+                    onChange={(e) =>
+                      onCommitSpec(
+                        updateEdge(spec, th.index, {
+                          labelBadge: e.target.value.trim() ? e.target.value : null,
+                        }),
+                        { coalesceKey: `edge-badge-${th.index}` },
+                      )
+                    }
+                  />
+                </div>
               </div>
               <div className="field-row">
                 <div className="field">
@@ -503,24 +528,43 @@ export function EdgeInspector({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="edge-lbl-seg">Span ($) Index</label>
+                  <label htmlFor="edge-lbl-count">Bundle Count</label>
                   <input
-                    id="edge-lbl-seg"
-                    type="number"
-                    min={0}
-                    placeholder="auto"
-                    value={th.labelSeg ?? ""}
-                    onChange={(e) =>
+                    id="edge-lbl-count"
+                    type="text"
+                    value={th.labelCount === false ? "false" : th.labelCount === null ? "" : String(th.labelCount)}
+                    placeholder="auto (or false)"
+                    onChange={(e) => {
+                      const v = e.target.value.trim();
+                      let nextCount: number | false | null = null;
+                      if (v === "false") nextCount = false;
+                      else if (v !== "" && Number.isFinite(Number(v))) nextCount = Number(v);
                       onCommitSpec(
-                        setEdgeDollarSpan(
-                          spec,
-                          th.index,
-                          e.target.value === "" ? null : Number(e.target.value),
-                        ),
-                      )
-                    }
+                        updateEdge(spec, th.index, { labelCount: nextCount }),
+                        { coalesceKey: `edge-count-${th.index}` },
+                      );
+                    }}
                   />
                 </div>
+              </div>
+              <div className="field">
+                <label htmlFor="edge-lbl-seg">Span ($) Index</label>
+                <input
+                  id="edge-lbl-seg"
+                  type="number"
+                  min={0}
+                  placeholder="auto"
+                  value={th.labelSeg ?? ""}
+                  onChange={(e) =>
+                    onCommitSpec(
+                      setEdgeDollarSpan(
+                        spec,
+                        th.index,
+                        e.target.value === "" ? null : Number(e.target.value),
+                      ),
+                    )
+                  }
+                />
               </div>
               <label className="check-row" htmlFor="edge-lbl-rotate">
                 <input

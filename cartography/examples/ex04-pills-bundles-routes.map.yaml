@@ -1,5 +1,5 @@
 schema: rt-linkmap/v1
-id: ex04-pills-bundles-anchors
+id: ex04-pills-bundles-routes
 title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes"
 
 layout:
@@ -16,7 +16,7 @@ zones:
     label:
       badge: "RT-P03"
       text: "Content Neg."
-      style: split_pill
+      style: pill
       edge: SE
       side: outside
       offset: 16px
@@ -96,5 +96,5 @@ edges:
   weblink->missing_profile:
     type: rel/profile?
     state: dimmed
-    route: [3NE, $, 3E]
-    label: { at: 0.55 }
+    route: [$, 5NE]
+    label: { at: 0.52 }

@@ -52,15 +52,6 @@ export function CanvasToolbar(props: CanvasToolbarProps) {
           </button>
           <button
             type="button"
-            className={tool === "add_anchor" ? "active" : ""}
-            aria-pressed={tool === "add_anchor"}
-            onClick={() => props.onChangeTool("add_anchor")}
-            title="Place Anchor (A)"
-          >
-            + @Anchor
-          </button>
-          <button
-            type="button"
             className={tool === "draw_zone" ? "active" : ""}
             aria-pressed={tool === "draw_zone"}
             onClick={() => props.onChangeTool("draw_zone")}

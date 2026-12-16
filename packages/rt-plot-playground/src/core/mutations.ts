@@ -4,14 +4,11 @@ import {
   parseMapYaml,
   pointInPoly,
   serializeMapYaml,
-  type Anchor,
   type BadgePos,
-  type BundleOverride,
   type CompassPos,
   type ComputedLayout,
   type CustomFamilyInput,
   type Indicator,
-  type InfoPill,
   type LabelStyle,
   type LayoutConfig,
   type LengthValue,
@@ -50,16 +47,11 @@ function getWaypointRawIndices(rawRoute: unknown[]): number[] {
   return indices;
 }
 
-function materializeNonAnchorRoute(th: Thread): unknown[] {
+function materializeRoute(th: Thread): unknown[] {
   const raw = th.rawRoute.length > 0 ? [...th.rawRoute] : th.route.map(([c, r]) => [c, r]);
   let wpIdx = 0;
   for (let i = 0; i < raw.length; i++) {
     if (raw[i] === "$" || raw[i] === "..") continue;
-    const item = raw[i];
-    if (typeof item === "string" && item.startsWith("@")) {
-      wpIdx++;
-      continue;
-    }
     const pt = th.route[wpIdx];
     if (pt) raw[i] = [pt[0], pt[1]];
     wpIdx++;
@@ -127,27 +119,6 @@ export function deleteCustomFamily(spec: MapSpec, key: string): MapSpec {
   return { ...spec, customFamilies: next };
 }
 
-export function upsertBundleOverride(
-  spec: MapSpec,
-  id: string,
-  override: Partial<Omit<BundleOverride, "id">>,
-): MapSpec {
-  const existing = spec.bundles[id] ?? { id, dx: 0, dy: 0, cssClasses: [], htmlId: null };
-  return {
-    ...spec,
-    bundles: {
-      ...spec.bundles,
-      [id]: { ...existing, ...override, id },
-    },
-  };
-}
-
-export function deleteBundleOverride(spec: MapSpec, id: string): MapSpec {
-  const next = { ...spec.bundles };
-  delete next[id];
-  return { ...spec, bundles: next };
-}
-
 export function addStation(
   spec: MapSpec,
   col: number,
@@ -169,6 +140,7 @@ export function addStation(
     badgePosExplicit: false,
     indicator: null,
     label: opts.label ?? `<${id}>`,
+    labelBadge: null,
     labelPos: "N",
     labelOffsetXY: null,
     labelNudge: ["0px", "0px"],
@@ -213,6 +185,7 @@ export function updateStation(
       | "badgePosExplicit"
       | "indicator"
       | "label"
+      | "labelBadge"
       | "labelPos"
       | "labelOffsetXY"
       | "labelNudge"
@@ -270,29 +243,11 @@ export function renameStation(spec: MapSpec, oldId: string, rawNewId: string): M
     };
   });
 
-  const nextAnchors: Record<string, Anchor> = {};
-  for (const [aid, anc] of Object.entries(spec.anchors)) {
-    if (
-      typeof anc.raw === "object" &&
-      anc.raw !== null &&
-      !Array.isArray(anc.raw) &&
-      (anc.raw as Record<string, unknown>).from === oldId
-    ) {
-      nextAnchors[aid] = {
-        ...anc,
-        raw: { ...(anc.raw as Record<string, unknown>), from: newId },
-      };
-    } else {
-      nextAnchors[aid] = anc;
-    }
-  }
-
   return {
     ...spec,
     stations: nextStations,
     threads: nextThreads,
     zones: nextZones,
-    anchors: nextAnchors,
   };
 }
 
@@ -320,26 +275,11 @@ export function deleteStation(spec: MapSpec, id: string): MapSpec {
     }
   }
 
-  const nextAnchors: Record<string, Anchor> = {};
-  for (const [aid, anc] of Object.entries(spec.anchors)) {
-    if (
-      typeof anc.raw === "object" &&
-      anc.raw !== null &&
-      !Array.isArray(anc.raw) &&
-      (anc.raw as Record<string, unknown>).from === id
-    ) {
-      nextAnchors[aid] = { ...anc, raw: [anc.col, anc.row] };
-    } else {
-      nextAnchors[aid] = anc;
-    }
-  }
-
   return {
     ...spec,
     stations: nextStations,
     threads: nextThreads,
     zones: nextZones,
-    anchors: nextAnchors,
   };
 }
 
@@ -390,10 +330,9 @@ export function addEdge(
     labelDx: 0,
     labelDy: 0,
     labelStyle,
+    labelBadge: null,
     labelBundle: "auto",
     labelCount: null,
-    firstAnchor: null,
-    lastAnchor: null,
     rawRoute,
     cssClasses: [],
     htmlId: null,
@@ -439,6 +378,7 @@ export function updateEdge(
       | "labelDx"
       | "labelDy"
       | "labelStyle"
+      | "labelBadge"
       | "labelBundle"
       | "labelCount"
       | "rawRoute"
@@ -473,20 +413,13 @@ export function moveEdgeWaypoint(
   wpIndex: number,
   col: number,
   row: number,
-  options: { moveAnchor?: boolean } = {},
 ): MapSpec {
   const th = spec.threads[edgeIndex];
   if (!th) return spec;
-  const raw = materializeNonAnchorRoute(th);
+  const raw = materializeRoute(th);
   const wpRawIndices = getWaypointRawIndices(raw);
   const rawIdx = wpRawIndices[wpIndex];
   if (rawIdx === undefined) return spec;
-
-  const step = raw[rawIdx];
-  if (typeof step === "string" && step.startsWith("@") && options.moveAnchor !== false) {
-    const aid = step.slice(1).trim();
-    return moveAnchor(spec, aid, col, row);
-  }
 
   raw[rawIdx] = [col, row];
   return updateEdge(spec, edgeIndex, { rawRoute: raw });
@@ -501,7 +434,7 @@ export function insertEdgeWaypoint(
 ): MapSpec {
   const th = spec.threads[edgeIndex];
   if (!th) return spec;
-  const raw = materializeNonAnchorRoute(th);
+  const raw = materializeRoute(th);
   const wpRawIndices = getWaypointRawIndices(raw);
   const insertAt = spanIndex < wpRawIndices.length ? wpRawIndices[spanIndex]! : raw.length;
   raw.splice(insertAt, 0, [col, row]);
@@ -511,40 +444,12 @@ export function insertEdgeWaypoint(
 export function deleteEdgeWaypoint(spec: MapSpec, edgeIndex: number, wpIndex: number): MapSpec {
   const th = spec.threads[edgeIndex];
   if (!th) return spec;
-  const raw = materializeNonAnchorRoute(th);
+  const raw = materializeRoute(th);
   const wpRawIndices = getWaypointRawIndices(raw);
   const rawIdx = wpRawIndices[wpIndex];
   if (rawIdx === undefined) return spec;
   raw.splice(rawIdx, 1);
   return updateEdge(spec, edgeIndex, { rawRoute: raw });
-}
-
-export function promoteWaypointToAnchor(
-  spec: MapSpec,
-  edgeIndex: number,
-  wpIndex: number,
-  anchorId?: string,
-): { spec: MapSpec; anchorId: string } {
-  const th = spec.threads[edgeIndex];
-  if (!th) throw new Error(`Edge #${edgeIndex} not found.`);
-  const pt = th.route[wpIndex];
-  if (!pt) throw new Error(`Waypoint #${wpIndex} not found on edge #${edgeIndex}.`);
-
-  const aid = anchorId && !(anchorId in spec.anchors)
-    ? anchorId
-    : uniqueId("anchor", new Set(Object.keys(spec.anchors)));
-
-  const withAnchor = addAnchor(spec, aid, pt[0], pt[1]);
-  const raw = materializeNonAnchorRoute(th);
-  const wpRawIndices = getWaypointRawIndices(raw);
-  const rawIdx = wpRawIndices[wpIndex];
-  if (rawIdx !== undefined) {
-    raw[rawIdx] = `@${aid}`;
-  }
-  return {
-    anchorId: aid,
-    spec: updateEdge(withAnchor, edgeIndex, { rawRoute: raw }),
-  };
 }
 
 export function setEdgeDollarSpan(
@@ -563,77 +468,6 @@ export function setEdgeDollarSpan(
     raw.splice(insertAt, 0, "$");
   }
   return updateEdge(spec, edgeIndex, { rawRoute: raw, labelSeg: spanIndex });
-}
-
-export function addAnchor(spec: MapSpec, id: string, col: number, row: number): MapSpec {
-  return {
-    ...spec,
-    anchors: {
-      ...spec.anchors,
-      [id]: { id, col, row, raw: [col, row] },
-    },
-  };
-}
-
-export function moveAnchor(spec: MapSpec, id: string, col: number, row: number): MapSpec {
-  const anc = spec.anchors[id];
-  if (!anc) return spec;
-  return {
-    ...spec,
-    anchors: {
-      ...spec.anchors,
-      [id]: { id, col, row, raw: [col, row] },
-    },
-  };
-}
-
-export function updateAnchorRaw(spec: MapSpec, id: string, raw: unknown): MapSpec {
-  const anc = spec.anchors[id];
-  if (!anc) return spec;
-  return {
-    ...spec,
-    anchors: {
-      ...spec.anchors,
-      [id]: { ...anc, raw },
-    },
-  };
-}
-
-export function renameAnchor(spec: MapSpec, oldId: string, rawNewId: string): MapSpec {
-  const newId = rawNewId.trim();
-  if (!newId || newId === oldId || newId in spec.anchors || !(oldId in spec.anchors)) {
-    return spec;
-  }
-  const nextAnchors: Record<string, Anchor> = {};
-  for (const [k, anc] of Object.entries(spec.anchors)) {
-    if (k === oldId) nextAnchors[newId] = { ...anc, id: newId };
-    else nextAnchors[k] = anc;
-  }
-  const nextThreads = spec.threads.map((th) => ({
-    ...th,
-    rawRoute: th.rawRoute.map((step) => (step === `@${oldId}` ? `@${newId}` : step)),
-  }));
-  return {
-    ...spec,
-    anchors: nextAnchors,
-    threads: nextThreads,
-  };
-}
-
-export function deleteAnchor(spec: MapSpec, id: string): MapSpec {
-  const anc = spec.anchors[id];
-  if (!anc) return spec;
-  const nextAnchors = { ...spec.anchors };
-  delete nextAnchors[id];
-  const nextThreads = spec.threads.map((th) => ({
-    ...th,
-    rawRoute: th.rawRoute.map((step) => (step === `@${id}` ? [anc.col, anc.row] : step)),
-  }));
-  return {
-    ...spec,
-    anchors: nextAnchors,
-    threads: nextThreads,
-  };
 }
 
 export function addZone(
@@ -726,7 +560,6 @@ export function deleteZone(spec: MapSpec, id: string): MapSpec {
 export interface ZoneMoveSnapshot {
   zoneId: string;
   stationIds: string[];
-  anchorIds: string[];
   waypoints: Array<{ edgeIndex: number; wpIndex: number }>;
 }
 
@@ -750,19 +583,6 @@ export function collectZoneContents(
     }
   }
 
-  const anchorIds: string[] = [];
-  if (poly.length >= 3) {
-    for (const anc of Object.values(spec.anchors)) {
-      const isRel =
-        typeof anc.raw === "object" && anc.raw !== null && !Array.isArray(anc.raw) && "from" in anc.raw;
-      if (isRel) continue;
-      const [gx, gy] = hexToPx(anc.col, anc.row, layout.gridR);
-      if (pointInPoly(layout.originX + gx, layout.originY + gy, poly)) {
-        anchorIds.push(anc.id);
-      }
-    }
-  }
-
   const waypoints: Array<{ edgeIndex: number; wpIndex: number }> = [];
   if (poly.length >= 3) {
     for (const th of spec.threads) {
@@ -771,9 +591,8 @@ export function collectZoneContents(
       for (const step of raw) {
         if (step === "$" || step === "..") continue;
         const pt = th.route[wpIdx];
-        const isAnchorRef = typeof step === "string" && step.startsWith("@");
         const isAbsCoord = Array.isArray(step) && step.length === 2;
-        if (pt && !isAnchorRef && isAbsCoord) {
+        if (pt && isAbsCoord) {
           const [gx, gy] = hexToPx(pt[0], pt[1], layout.gridR);
           if (pointInPoly(layout.originX + gx, layout.originY + gy, poly)) {
             waypoints.push({ edgeIndex: th.index, wpIndex: wpIdx });
@@ -787,7 +606,6 @@ export function collectZoneContents(
   return {
     zoneId,
     stationIds: Array.from(stationSet),
-    anchorIds,
     waypoints,
   };
 }
@@ -806,18 +624,6 @@ export function moveZoneWithContents(
     if (!st) continue;
     const [nc, nr] = shiftOddRCell([st.col, st.row], fromRef, toRef);
     nextStations[sid] = { ...st, col: nc, row: nr };
-  }
-
-  const nextAnchors = { ...baseSpec.anchors };
-  for (const aid of snapshot.anchorIds) {
-    const anc = nextAnchors[aid];
-    if (!anc) continue;
-    const [nc, nr] = shiftOddRCell([anc.col, anc.row], fromRef, toRef);
-    const nextRaw =
-      typeof anc.raw === "object" && anc.raw !== null && !Array.isArray(anc.raw) && "at" in anc.raw
-        ? { ...(anc.raw as Record<string, unknown>), at: [nc, nr] }
-        : [nc, nr];
-    nextAnchors[aid] = { ...anc, col: nc, row: nr, raw: nextRaw };
   }
 
   let nextThreads = baseSpec.threads;
@@ -873,7 +679,6 @@ export function moveZoneWithContents(
   return {
     ...baseSpec,
     stations: nextStations,
-    anchors: nextAnchors,
     threads: nextThreads,
     zones: nextZones,
   };
@@ -900,14 +705,10 @@ export function compactifyEdgeRoute(
     }
     const pt = th.route[wpIdx++];
     if (!pt) continue;
-    if (typeof step === "string" && step.startsWith("@")) {
-      nextRaw.push(step);
-    } else {
-      nextRaw.push(formatCompactStep(cur, [pt[0], pt[1]], gridR));
-    }
+    nextRaw.push(formatCompactStep(cur, [pt[0], pt[1]], gridR));
     cur = [pt[0], pt[1]];
   }
   return updateEdge(spec, edgeIndex, { rawRoute: nextRaw });
 }
 
-export type { BadgePos, CompassPos, Indicator, InfoPill, LabelStyle, TextAnchor, VisualState };
+export type { BadgePos, CompassPos, Indicator, LabelStyle, TextAnchor, VisualState };

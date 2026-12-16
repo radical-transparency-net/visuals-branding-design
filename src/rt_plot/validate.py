@@ -23,7 +23,6 @@ VALID_COMPASS_POS = tuple(COMPASS_VECS.keys())
 VALID_BADGE_POS = VALID_COMPASS_POS
 VALID_LABEL_STYLES = ("normal", "pill")
 VALID_INDICATOR_TONES = frozenset({"muted", "ink", "ok", "warn", "danger"})
-VALID_INFO_PILL_TONES = VALID_INDICATOR_TONES
 
 
 @dataclass(frozen=True)
@@ -158,6 +157,24 @@ def validate_map(
 
     max_shade = len(eff_tokens.surfaces["light"].zone_opacities) - 1
     for zn in spec.zones:
+        z_lstyle = str(zn.raw.get("label_style", "normal")).strip().lower()
+        if z_lstyle not in VALID_LABEL_STYLES:
+            issues.append(
+                ValidationIssue(
+                    "error",
+                    "semantic",
+                    f"Zone {zn.id!r} has invalid label.style {z_lstyle!r}.",
+                )
+            )
+        z_lpos = zn.raw.get("label_pos")
+        if z_lpos is not None and str(z_lpos).upper() not in VALID_COMPASS_POS:
+            issues.append(
+                ValidationIssue(
+                    "error",
+                    "semantic",
+                    f"Zone {zn.id!r} has invalid label.pos {z_lpos!r}.",
+                )
+            )
         if "shade" in zn.raw:
             raw_shade = zn.raw["shade"]
             if isinstance(raw_shade, bool) or not isinstance(raw_shade, int) or not (0 <= raw_shade <= max_shade):
@@ -256,7 +273,7 @@ def validate_map(
         owned = set(bl.thread_indices) if bl.label.style == "pill" else set()
         label_entries.append(("bundle", bl.id, bl.label, owned))
     for zn_l in layout.zones:
-        if zn_l.label is not None and zn_l.label.style == "split_pill":
+        if zn_l.label is not None and zn_l.label.style == "pill":
             label_entries.append(("zone", str(zn_l.spec.get("id", "")), zn_l.label, set()))
 
     for kind, owner_id, lbl, _owned in label_entries:

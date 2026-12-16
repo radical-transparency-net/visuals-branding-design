@@ -20,24 +20,11 @@ from rt_plot.lattice import (
 from rt_plot.tokens import Tokens, merge_tokens
 
 _ALIGN_TO_ANCHOR = {"left": "start", "center": "middle", "right": "end"}
-_LEGACY_BADGE_POS = {"CORNER": "NE", "TOP": "N"}
-_LEGACY_ZONE_POS = {"TL": "NW", "TR": "NE", "BL": "SW", "BR": "SE"}
 _OPPOSITE_DIR = {"N": "S", "S": "N", "E": "W", "W": "E", "NE": "SW", "SW": "NE", "NW": "SE", "SE": "NW"}
 
 
-def normalize_label_style(val: str) -> str:
-    """Normalize legacy `'halo'` label style alias to `'normal'`."""
-    s = val.strip().lower()
-    if s == "halo":
-        return "normal"
-    return s
-
-
-def _normalize_compass_pos(raw: Any, legacy_map: dict[str, str] | None = None) -> str:
-    s = str(raw).strip().upper()
-    if legacy_map and s in legacy_map:
-        return legacy_map[s]
-    return s
+def _normalize_compass_pos(raw: Any) -> str:
+    return str(raw).strip().upper()
 
 
 def _parse_css_classes(raw: Any) -> tuple[str, ...]:
@@ -100,43 +87,12 @@ class LayoutConfig:
 
 
 @dataclass(frozen=True)
-class Anchor:
-    """Named reusable routing anchor point on the odd-r lattice."""
-
-    id: str
-    col: float
-    row: float
-    raw: Any = None
-
-
-@dataclass(frozen=True)
-class BundleOverride:
-    """Optional display override for a named bulk edge-label bundle."""
-
-    id: str
-    text: str | None = None
-    at: float | None = None
-    side: str | None = None
-    offset: str | float | None = None
-    rotate: bool | None = None
-    style: str | None = None
-    count: int | bool | None = None
-    dx: float = 0.0
-    dy: float = 0.0
-    css_classes: tuple[str, ...] = ()
-    html_id: str | None = None
-
-
-@dataclass(frozen=True)
 class Indicator:
     """Compact circular status/info icon indicator on a station hex."""
 
     icon: str
     tone: str | None = None
     pos: str = "NE"
-
-
-InfoPill = Indicator
 
 
 @dataclass(frozen=True)
@@ -154,6 +110,7 @@ class Station:
     badge_pos_explicit: bool = False
     indicator: Indicator | bool | None = None  # None=auto(? on missing), False=hidden, Indicator=explicit
     label: str = ""
+    label_badge: str | None = None
     label_pos: str | None = "N"
     label_offset_xy: tuple[str | float, str | float] | None = None
     label_nudge: tuple[str | float, str | float] = ("0px", "0px")
@@ -162,11 +119,6 @@ class Station:
     label_max_chars: int | None = None
     css_classes: tuple[str, ...] = ()
     html_id: str | None = None
-
-    @property
-    def info_pill(self) -> Indicator | bool | None:
-        """Legacy alias for `indicator`."""
-        return self.indicator
 
 
 @dataclass(frozen=True)
@@ -194,10 +146,9 @@ class Thread:
     label_dx: float = 0.0
     label_dy: float = 0.0
     label_style: str = "pill"
+    label_badge: str | None = None
     label_bundle: str | None = "auto"
     label_count: int | bool | None = None
-    first_anchor: str | None = None
-    last_anchor: str | None = None
     raw_route: tuple[Any, ...] = ()
     css_classes: tuple[str, ...] = ()
     html_id: str | None = None
@@ -226,8 +177,6 @@ class MapSpec:
     title: str
     schema: str = "rt-linkmap/v1"
     layout: LayoutConfig = field(default_factory=LayoutConfig)
-    anchors: dict[str, Anchor] = field(default_factory=dict)
-    bundles: dict[str, BundleOverride] = field(default_factory=dict)
     custom_families: dict[str, dict[str, Any]] = field(default_factory=dict)
     theme_css: str | None = None
     css_classes: tuple[str, ...] = ()
@@ -259,11 +208,11 @@ def _parse_layout(raw: dict[str, Any]) -> LayoutConfig:
         margin = (m_raw, m_raw, m_raw, m_raw)
 
     lbl_cfg = lay.get("label") if isinstance(lay.get("label"), dict) else {}
-    raw_style = lbl_cfg.get("style", lay.get("label_style", "pill"))
-    label_style = normalize_label_style(str(raw_style or "pill"))
+    raw_style = lbl_cfg.get("style", "pill")
+    label_style = str(raw_style or "pill").strip().lower()
     label_rotate = bool(lbl_cfg.get("rotate", True))
 
-    bl_raw = lbl_cfg.get("bundle", lay.get("bundle_labels", "false"))
+    bl_raw = lbl_cfg.get("bundle", "false")
     if bl_raw is True or str(bl_raw).strip().lower() == "auto":
         bundle_labels = "auto"
     else:
@@ -310,12 +259,12 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
         b_txt = badge_raw.get("text")
         badge = str(b_txt) if b_txt is not None else None
         if "pos" in badge_raw and badge_raw["pos"] is not None:
-            badge_pos = _normalize_compass_pos(badge_raw["pos"], _LEGACY_BADGE_POS) or "NE"
+            badge_pos = _normalize_compass_pos(badge_raw["pos"]) or "NE"
             badge_pos_explicit = True
     elif badge_raw is not None:
         badge = str(badge_raw)
 
-    ind_raw = nd["indicator"] if "indicator" in nd else nd.get("info_pill")
+    ind_raw = nd.get("indicator")
     indicator: Indicator | bool | None = None
     if ind_raw is False:
         indicator = False
@@ -330,6 +279,7 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
 
     lbl_raw = nd.get("label")
     label = ""
+    label_badge: str | None = None
     label_pos: str | None = "N"
     label_offset_xy: tuple[str | float, str | float] | None = None
     label_nudge: tuple[str | float, str | float] = ("0px", "0px")
@@ -341,6 +291,9 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
         label = lbl_raw
     elif isinstance(lbl_raw, dict):
         label = str(lbl_raw.get("text", ""))
+        if "badge" in lbl_raw and lbl_raw["badge"] is not None:
+            b_val = str(lbl_raw["badge"]).strip()
+            label_badge = b_val or None
         pos = lbl_raw.get("pos", "N")
         if isinstance(pos, str):
             label_pos = pos
@@ -359,7 +312,7 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
                 raise ValueError(f"Station {nid!r} has invalid align {align!r}.")
             label_anchor = _ALIGN_TO_ANCHOR[align]
         if "style" in lbl_raw and lbl_raw["style"] is not None:
-            label_style = normalize_label_style(str(lbl_raw["style"]))
+            label_style = str(lbl_raw["style"]).strip().lower()
         if "max_chars" in lbl_raw and lbl_raw["max_chars"] is not None:
             label_max_chars = int(lbl_raw["max_chars"])
 
@@ -375,6 +328,7 @@ def _parse_station(nid: str, nd: dict[str, Any]) -> Station:
         badge_pos_explicit=badge_pos_explicit,
         indicator=indicator,
         label=label,
+        label_badge=label_badge,
         label_pos=label_pos,
         label_offset_xy=label_offset_xy,
         label_nudge=label_nudge,
@@ -635,74 +589,12 @@ def _bundle_corridors(
             rec["lane_end"] = slot
 
 
-def _parse_anchors(raw_anchors: dict[str, Any], stations: dict[str, Station]) -> dict[str, Anchor]:
-    anchors: dict[str, Anchor] = {}
-    for aid_raw, aspec in raw_anchors.items():
-        aid = str(aid_raw).strip()
-        if isinstance(aspec, (list, tuple)) and len(aspec) == 2:
-            col, row = float(aspec[0]), float(aspec[1])
-        elif isinstance(aspec, dict):
-            if "at" in aspec:
-                at = aspec["at"]
-                col, row = float(at[0]), float(at[1])
-            elif "from" in aspec:
-                from_id = str(aspec["from"])
-                if from_id not in stations:
-                    raise ValueError(f"Anchor {aid!r} references unknown station {from_id!r}.")
-                cur_c, cur_r = stations[from_id].col, stations[from_id].row
-                steps_raw: list[Any] = []
-                if "step" in aspec and aspec["step"] is not None:
-                    steps_raw.append(aspec["step"])
-                if "steps" in aspec and aspec["steps"] is not None:
-                    steps_raw.extend(aspec["steps"])
-                for step in steps_raw:
-                    parsed = parse_compass_step(str(step))
-                    if parsed is None:
-                        raise ValueError(f"Invalid step {step!r} in anchor {aid!r}.")
-                    cur_c, cur_r = step_compass(cur_c, cur_r, parsed[0], parsed[1])
-                col, row = cur_c, cur_r
-            else:
-                raise ValueError(f"Anchor {aid!r} mapping must specify 'at' or 'from'.")
-        else:
-            raise ValueError(f"Anchor {aid!r} must be [col, row] or a mapping.")
-        anchors[aid] = Anchor(id=aid, col=col, row=row, raw=aspec)
-    return anchors
-
-
-def _parse_bundles(raw_bundles: dict[str, Any]) -> dict[str, BundleOverride]:
-    bundles: dict[str, BundleOverride] = {}
-    for bid_raw, bspec in raw_bundles.items():
-        bid = str(bid_raw)
-        bd = dict(bspec or {})
-        count_val = bd.get("count")
-        if count_val is not None and not isinstance(count_val, bool):
-            count_val = int(count_val)
-        b_style = normalize_label_style(str(bd["style"])) if "style" in bd and bd["style"] is not None else None
-        b_rot = bool(bd["rotate"]) if "rotate" in bd and bd["rotate"] is not None else None
-        bundles[bid] = BundleOverride(
-            id=bid,
-            text=str(bd["text"]) if "text" in bd and bd["text"] is not None else None,
-            at=float(bd["at"]) if "at" in bd and bd["at"] is not None else None,
-            side=str(bd["side"]) if "side" in bd and bd["side"] is not None else None,
-            offset=bd["offset"] if "offset" in bd else None,
-            rotate=b_rot,
-            style=b_style,
-            count=count_val,
-            dx=float(bd.get("dx", 0.0)),
-            dy=float(bd.get("dy", 0.0)),
-            css_classes=_parse_css_classes(bd.get("class")),
-            html_id=str(bd["id"]).strip() if bd.get("id") else None,
-        )
-    return bundles
-
-
 def _resolve_edge_route(
     key: str,
     raw_route_steps: tuple[Any, ...],
     src_st: Station | None,
     tgt_st: Station | None,
-    anchors: dict[str, Anchor],
-) -> tuple[list[Point], int | None, str | None, str | None]:
+) -> tuple[list[Point], int | None]:
     gap_indices = [i for i, st in enumerate(raw_route_steps) if st == ".."]
     if len(gap_indices) > 1:
         raise ValueError(f"Edge {key!r} route may contain at most one '..' bridge marker.")
@@ -717,8 +609,6 @@ def _resolve_edge_route(
 
     prefix_pts: list[Point] = []
     inline_seg: int | None = None
-    first_anchor: str | None = None
-    last_anchor: str | None = None
 
     cur_c = src_st.col if src_st else 0.0
     cur_r = src_st.row if src_st else 0.0
@@ -726,32 +616,20 @@ def _resolve_edge_route(
         if step == "$":
             inline_seg = len(prefix_pts)
             continue
-        if isinstance(step, str) and step.startswith("@"):
-            aid = step[1:].strip()
-            if aid not in anchors:
-                raise ValueError(f"Edge {key!r} references unknown anchor {step!r}.")
-            anc = anchors[aid]
-            cur_c, cur_r = anc.col, anc.row
-            if not prefix_pts:
-                first_anchor = aid
-            last_anchor = aid
-            prefix_pts.append((cur_c, cur_r))
-        elif isinstance(step, str):
+        if isinstance(step, str):
             parsed = parse_compass_step(step)
             if parsed is None:
                 raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
             cur_c, cur_r = step_compass(cur_c, cur_r, parsed[0], parsed[1])
             prefix_pts.append((cur_c, cur_r))
-            last_anchor = None
         elif isinstance(step, (list, tuple)) and len(step) == 2:
             cur_c, cur_r = float(step[0]), float(step[1])
             prefix_pts.append((cur_c, cur_r))
-            last_anchor = None
         else:
             raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
 
     if not gap_indices:
-        return (prefix_pts, inline_seg, first_anchor, last_anchor)
+        return (prefix_pts, inline_seg)
 
     suffix_concrete: list[Any] = [s for s in suffix_raw if s != "$"]
     suffix_dollar_k: int | None = None
@@ -766,14 +644,7 @@ def _resolve_edge_route(
     cur_c = tgt_st.col if tgt_st else 0.0
     cur_r = tgt_st.row if tgt_st else 0.0
     for step in reversed(suffix_concrete):
-        if isinstance(step, str) and step.startswith("@"):
-            aid = step[1:].strip()
-            if aid not in anchors:
-                raise ValueError(f"Edge {key!r} references unknown anchor {step!r}.")
-            anc = anchors[aid]
-            cur_c, cur_r = anc.col, anc.row
-            suffix_pts_rev.append((cur_c, cur_r))
-        elif isinstance(step, str):
+        if isinstance(step, str):
             parsed = parse_compass_step(step)
             if parsed is None:
                 raise ValueError(f"Invalid route step {step!r} on edge {key!r}.")
@@ -798,11 +669,7 @@ def _resolve_edge_route(
             continue
         route_pts.append(pt)
 
-    last_anchor = None
-    if suffix_concrete and isinstance(suffix_concrete[-1], str) and suffix_concrete[-1].startswith("@"):
-        last_anchor = suffix_concrete[-1][1:].strip()
-
-    return (route_pts, inline_seg, first_anchor, last_anchor)
+    return (route_pts, inline_seg)
 
 
 def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
@@ -811,8 +678,6 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
 
     theme_raw = raw.get("theme") if isinstance(raw.get("theme"), dict) else {}
     custom_families: dict[str, dict[str, Any]] = {}
-    for k, v in (raw.get("families") or {}).items():
-        custom_families[str(k)] = dict(v)
     for k, v in (theme_raw.get("families") or {}).items():
         custom_families[str(k)] = dict(v)
 
@@ -827,8 +692,6 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
     stations: dict[str, Station] = {
         str(nid): _parse_station(str(nid), nd) for nid, nd in (raw.get("nodes") or {}).items()
     }
-    anchors = _parse_anchors(raw.get("anchors") or {}, stations)
-    bundles = _parse_bundles(raw.get("bundles") or {})
 
     zones: list[Zone] = []
     for zid, zspec in (raw.get("zones") or {}).items():
@@ -842,13 +705,13 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             if "badge" in lbl and lbl["badge"] is not None:
                 zraw["label_badge"] = str(lbl["badge"])
             if "style" in lbl and lbl["style"] is not None:
-                zraw["label_style"] = str(lbl["style"])
+                zraw["label_style"] = str(lbl["style"]).strip().lower()
             if "edge" in lbl:
                 zraw["label_edge"] = lbl["edge"]
             if "side" in lbl:
                 zraw["label_side"] = lbl["side"]
             if "pos" in lbl and lbl["pos"] is not None:
-                zraw["label_pos"] = _normalize_compass_pos(lbl["pos"], _LEGACY_ZONE_POS)
+                zraw["label_pos"] = _normalize_compass_pos(lbl["pos"])
             if "at" in lbl:
                 zraw["label_t"] = lbl["at"]
             if "offset" in lbl:
@@ -858,7 +721,7 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             if "align" in lbl and lbl["align"] in _ALIGN_TO_ANCHOR:
                 zraw["label_anchor"] = _ALIGN_TO_ANCHOR[lbl["align"]]
         elif "label_pos" in zraw and zraw["label_pos"] is not None:
-            zraw["label_pos"] = _normalize_compass_pos(zraw["label_pos"], _LEGACY_ZONE_POS)
+            zraw["label_pos"] = _normalize_compass_pos(zraw["label_pos"])
         zones.append(Zone(id=str(zid), raw=zraw, css_classes=z_classes, html_id=z_html_id))
 
     edge_records: list[dict[str, Any]] = []
@@ -880,8 +743,8 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             )
 
             raw_route_steps = tuple(ed.get("route", []))
-            route_pts, inline_seg, first_anchor, last_anchor = _resolve_edge_route(
-                str(key), raw_route_steps, stations.get(src), stations.get(tgt), anchors
+            route_pts, inline_seg = _resolve_edge_route(
+                str(key), raw_route_steps, stations.get(src), stations.get(tgt)
             )
 
             lbl_raw = ed.get("label")
@@ -890,6 +753,7 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             label_at = 0.5
             explicit_side: str | None = None
             label_style = layout.label_style
+            label_badge: str | None = None
             label_rotate = layout.label_rotate
             label_offset: str | float = "0px" if label_style == "pill" else "12.5px"
             explicit_offset = False
@@ -906,9 +770,12 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     label = lbl_raw
                 elif isinstance(lbl_raw, dict):
                     if "style" in lbl_raw and lbl_raw["style"] is not None:
-                        label_style = normalize_label_style(str(lbl_raw["style"]))
+                        label_style = str(lbl_raw["style"]).strip().lower()
                         if not explicit_offset:
                             label_offset = "0px" if label_style == "pill" else "12.5px"
+                    if "badge" in lbl_raw and lbl_raw["badge"] is not None:
+                        b_val = str(lbl_raw["badge"]).strip()
+                        label_badge = b_val or None
                     if "text" in lbl_raw:
                         label = "" if lbl_raw["text"] is False else str(lbl_raw["text"])
                     if "seg" in lbl_raw:
@@ -973,8 +840,6 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     "params": params,
                     "route": tuple(route_pts),
                     "raw_route": raw_route_steps,
-                    "first_anchor": first_anchor,
-                    "last_anchor": last_anchor,
                     "explicit_lane": explicit_lane,
                     "lane": lane_start,
                     "lane_end": lane_end,
@@ -988,6 +853,7 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
                     "label_dx": label_dx,
                     "label_dy": label_dy,
                     "label_style": label_style,
+                    "label_badge": label_badge,
                     "label_bundle": label_bundle,
                     "label_count": label_count,
                     "grid_pts": grid_pts,
@@ -1021,10 +887,9 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
             label_dx=rec["label_dx"],
             label_dy=rec["label_dy"],
             label_style=rec["label_style"],
+            label_badge=rec["label_badge"],
             label_bundle=rec["label_bundle"],
             label_count=rec["label_count"],
-            first_anchor=rec["first_anchor"],
-            last_anchor=rec["last_anchor"],
             raw_route=rec["raw_route"],
             css_classes=rec["css_classes"],
             html_id=rec["html_id"],
@@ -1037,8 +902,6 @@ def parse_map_dict(raw: dict[str, Any], tokens: Tokens) -> MapSpec:
         title=str(raw["title"]),
         schema=str(raw.get("schema", "rt-linkmap/v1")),
         layout=layout,
-        anchors=anchors,
-        bundles=bundles,
         custom_families=custom_families,
         theme_css=theme_css,
         css_classes=css_classes,

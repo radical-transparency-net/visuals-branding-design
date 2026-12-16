@@ -2,10 +2,6 @@ schema: rt-linkmap/v1
 id: rt-p08-large-linksets
 title: "RT-P08: Large Linksets"
 
-layout:
-  label:
-    style: normal
-
 nodes:
   resource:
     at: [0, 4]

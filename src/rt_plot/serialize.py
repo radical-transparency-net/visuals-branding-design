@@ -87,9 +87,10 @@ def _serialize_station(st: Station) -> dict[str, Any]:
                 ind_d["pos"] = st.indicator.pos
             out["indicator"] = ind_d
 
-    if st.label:
+    if st.label or st.label_badge:
         is_simple = (
-            st.label_pos == "N"
+            st.label_badge is None
+            and st.label_pos == "N"
             and st.label_offset_xy is None
             and st.label_nudge == ("0px", "0px")
             and st.label_anchor is None
@@ -100,6 +101,8 @@ def _serialize_station(st: Station) -> dict[str, Any]:
             out["label"] = st.label
         else:
             lbl: dict[str, Any] = {"text": st.label}
+            if st.label_badge is not None:
+                lbl["badge"] = st.label_badge
             if st.label_offset_xy is not None:
                 lbl["pos"] = list(st.label_offset_xy)
             elif st.label_nudge != ("0px", "0px"):
@@ -134,9 +137,9 @@ def _serialize_zone(zn: Zone) -> dict[str, Any]:
     zlabel = raw.get("label", "")
     if zlabel or raw.get("label_badge"):
         lbl: dict[str, Any] = {"text": str(zlabel)}
-        if "label_badge" in raw:
+        if "label_badge" in raw and raw["label_badge"] is not None:
             lbl["badge"] = raw["label_badge"]
-        if "label_style" in raw:
+        if "label_style" in raw and raw["label_style"] != "normal":
             lbl["style"] = raw["label_style"]
         if "label_edge" in raw:
             lbl["edge"] = raw["label_edge"]
@@ -180,10 +183,12 @@ def _serialize_thread(th: Thread, layout_label_style: str, layout_label_rotate: 
         else:
             out["lane"] = {"at-start": th.lane, "at-end": th.resolved_lane_end}
 
-    if th.label == "":
+    if th.label == "" and th.label_badge is None:
         out["label"] = False
     else:
         lbl: dict[str, Any] = {"text": th.label}
+        if th.label_badge is not None:
+            lbl["badge"] = th.label_badge
         if th.label_seg is not None and "$" not in th.raw_route:
             lbl["seg"] = th.label_seg
         if abs(th.label_at - 0.5) > 1e-6:
@@ -217,7 +222,7 @@ def _serialize_family(fam_dict: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "label" in fam_dict:
         out["label"] = fam_dict["label"]
-    types_val = fam_dict.get("types", fam_dict.get("relations"))
+    types_val = fam_dict.get("types")
     if types_val is not None:
         out["types"] = list(types_val)
     if "light" in fam_dict:
@@ -247,40 +252,6 @@ def map_spec_to_dict(spec: MapSpec) -> dict[str, Any]:
         if spec.theme_css:
             theme_out["css"] = spec.theme_css
         doc["theme"] = theme_out
-    if spec.anchors:
-        anchors_out: dict[str, Any] = {}
-        for aid, anc in spec.anchors.items():
-            anchors_out[aid] = anc.raw if anc.raw is not None else [_num_or_int(anc.col), _num_or_int(anc.row)]
-        doc["anchors"] = anchors_out
-    if spec.bundles:
-        bundles_out: dict[str, Any] = {}
-        for bid, b in spec.bundles.items():
-            bd: dict[str, Any] = {}
-            if b.html_id:
-                bd["id"] = b.html_id
-            b_cls = _serialize_classes(b.css_classes)
-            if b_cls is not None:
-                bd["class"] = b_cls
-            if b.text is not None:
-                bd["text"] = b.text
-            if b.at is not None:
-                bd["at"] = b.at
-            if b.side is not None:
-                bd["side"] = b.side
-            if b.offset is not None:
-                bd["offset"] = b.offset
-            if b.rotate is not None:
-                bd["rotate"] = b.rotate
-            if b.style is not None:
-                bd["style"] = b.style
-            if b.count is not None:
-                bd["count"] = b.count
-            if abs(b.dx) > 1e-6:
-                bd["dx"] = b.dx
-            if abs(b.dy) > 1e-6:
-                bd["dy"] = b.dy
-            bundles_out[bid] = bd
-        doc["bundles"] = bundles_out
     if spec.zones:
         doc["zones"] = {zn.id: _serialize_zone(zn) for zn in spec.zones}
 

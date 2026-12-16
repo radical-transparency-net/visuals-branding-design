@@ -28,11 +28,11 @@ Pattern `RT-P10` (*Detached Local Storage*) depicts non-addressable local filesy
 
 Every generated diagram composes five deterministic SVG layers from bottom to top:
 
-1. **L0 — Honeycomb & Framing Zones (Optional):** Lattice-snapped 6-half-plane pointy-top polygons (`shape: hex` or `hex_hull`) or rectangular frames (`shape: rect`) with dashed borders, monochrome opacity steps (`shade: 0, 1, 2`) or optional semantic `family` tinting, and edge-aligned or two-tone `split_pill` headers.
+1. **L0 — Honeycomb & Framing Zones (Optional):** Lattice-snapped 6-half-plane pointy-top polygons (`shape: hex` or `hex_hull`) or rectangular frames (`shape: rect`) with dashed borders, monochrome opacity steps (`shade: 0, 1, 2`) or optional semantic `family` tinting, and `normal` or `pill` headers (with optional `badge`).
 2. **L1 — Ghosted *Tullegrond* Backdrop:** Pointy-top 60-degree hex mesh aligned to node centers (`0.7px` hairline + `1.05px` vertex pins) masked by an invariant radial fade (`#ffffff` center to `#282828` edge). Rendered above zones so the zones read as linen panels beneath the lace mesh.
-3. **L2 — Transit Threads & Chevrons:** Filleted polylines routed along native lattice bearings (`0°`, `±60°`, `±120°`, `90°`), optionally using `..` bridge steps or named `anchors`, trimmed flush to source/target hex boundaries, terminated by docking beads, and annotated with haloed chevrons spaced rhythmically along straight spans (`chevron_step: 45px`, suppressed beneath centered pill labels). `inferred` threads (`type?`) render dashed with translucent opacity (`0.58` stroke, `0.78` label) so explicit `declared` links stay visually foregrounded.
+3. **L2 — Transit Threads & Chevrons:** Filleted polylines routed along native lattice bearings (`0°`, `±60°`, `±120°`, `90°`), optionally using `..` bridge steps and `$` span markers, trimmed flush to source/target hex boundaries, terminated by docking beads, and annotated with haloed chevrons spaced rhythmically along straight spans (`chevron_step: 45px`, suppressed beneath centered pill labels). `inferred` threads (`type?`) render dashed with translucent opacity (`0.58` stroke, `0.78` label) so explicit `declared` links stay visually foregrounded.
 4. **L3 — Hexagonal Station Nodes:** Single-rim hexes (`node_r: 18.5`), double-rim interchange hubs (`type+`, `hub_r: 21.5`, `hub_outer_r: 26.0`), deprecated stations (`type-`, dashed crimson rim), and missing/expected stations (`type?`, dashed muted rim with `?` indicator), with optional `NESW` text `badge` or status `indicator` and 13 standardized vector icons (`rt_plot.icons` / `icons.json`).
-5. **L4 — Labels & Split Pills:** Framed horizontal/rotated capsule pills (`pill`, default for edges) or two-pass haloed text (`normal`, default for stations), edge-aligned `split_pill` zone headers, and automatic bulk corridor bundle pills with split-cap negative count chips (`[ label | N ]`).
+5. **L4 — Labels & Split Pills:** Framed horizontal/rotated capsule pills (`pill`, default for edges) or two-pass haloed text (`normal`, default for stations and zones), optional `badge` prefixes (`"{badge} · {text}"` in `normal` or `[ badge | text ]` in `pill`) across stations, zones, and edges, and automatic bulk corridor bundle pills with split-cap negative count chips (`[ label | N ]`).
 
 ---
 
@@ -91,7 +91,7 @@ Maps follow the `rt-linkmap/v1` dialect documented in [`SCHEMA.md`](SCHEMA.md) a
 - `schema`, `id`, `title`, optional `class`, `layout: { spacing, text_scale, margin, label: { style, rotate, bundle } }`, and `theme: { class, families, css }`.
 - `zones` (optional mapping): `zone_id -> { id?, class?, shape: hex | hex_hull | rect, center? | nodes? | cells?, radius? | pad?, expand?, shade, family?, state?, label? }`.
 - `nodes` (mapping): `station_id -> { id?, class?, at: [col, row], type: "<type>[+|-|?]", style?, state?, badge?, indicator?, label? }`.
-- `edges` (mapping): `"from->to" -> "<type>" | { id?, class?, type, params?, family?, style?, state?, label?, route?, lane? } | [...]` (supporting compass steps, `..` bridge markers, `@anchor` junctions, `$` label markers, automatic corridor bundling, and `lane: k/N` / `{ at-start, at-end }` overrides).
+- `edges` (mapping): `"from->to" -> "<type>" | { id?, class?, type, params?, family?, style?, state?, label?, route?, lane? } | [...]` (supporting compass steps, `..` bridge markers, `$` label markers, automatic corridor bundling, and `lane: k/N` / `{ at-start, at-end }` overrides).
 
 ---
 

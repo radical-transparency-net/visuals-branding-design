@@ -36,13 +36,11 @@ import {
   addZone,
   collectZoneContents,
   commitSpec,
-  deleteAnchor,
   insertEdgeWaypoint,
   moveStation,
   moveZoneWithContents,
-  promoteWaypointToAnchor,
-  renameAnchor,
   renameStation,
+  updateEdge,
   updateStation,
   updateZone,
   upsertCustomFamily,
@@ -88,7 +86,7 @@ edges: {}
     assert.equal(offLattice.length, 0, JSON.stringify(offLattice));
   });
 
-  it("supports station/edge/waypoint/anchor/zone/family mutations and round-trips", () => {
+  it("supports station/edge/waypoint/zone/family mutations and round-trips", () => {
     let spec = parseMapYaml(`
 schema: rt-linkmap/v1
 id: mut-test
@@ -114,16 +112,10 @@ edges:
     const addedEdge = addEdge(spec, "hub", "meta_doc", { rawType: "rel/describedby" });
     spec = addedEdge.spec;
     spec = insertEdgeWaypoint(spec, addedEdge.edgeIndex, 0, 5, 2);
-
-    const { spec: committed1 } = commitSpec(spec);
-    const promoted = promoteWaypointToAnchor(committed1, addedEdge.edgeIndex, 0, "east_hub");
-    spec = promoted.spec;
-    spec = renameAnchor(spec, "east_hub", "east_bus");
-    assert.ok(spec.anchors.east_bus);
-    assert.ok(spec.threads[addedEdge.edgeIndex]!.rawRoute.includes("@east_bus"));
+    spec = updateStation(spec, "hub", { labelBadge: "HUB", labelStyle: "pill" });
 
     const zoned = addZone(spec, { shape: "hex_hull", nodes: ["leaf", "meta_doc"] });
-    spec = updateZone(zoned.spec, zoned.zoneId, { family: "description", label_badge: "META", label: "Docs" });
+    spec = updateZone(zoned.spec, zoned.zoneId, { family: "description", label_badge: "META", label: "Docs", label_style: "pill" });
     spec = upsertCustomFamily(spec, "prov_flow", {
       label: "PROV Flow",
       types: ["prov:wasInformedBy"],
@@ -132,14 +124,11 @@ edges:
     });
 
     const { spec: finalSpec, yaml } = commitSpec(spec);
-    assert.match(yaml, /east_bus/);
     assert.match(yaml, /prov_flow/);
+    assert.match(yaml, /badge: HUB/);
+    assert.match(yaml, /badge: META/);
     assert.equal(finalSpec.zones.length, 1);
-
-    // Deleting anchor inlines its coordinates into edges safely
-    const { spec: afterDelAnc } = commitSpec(deleteAnchor(finalSpec, "east_bus"));
-    assert.equal(Object.keys(afterDelAnc.anchors).length, 0);
-    assert.ok(afterDelAnc.threads[addedEdge.edgeIndex]!.route.length >= 1);
+    assert.ok(finalSpec.threads[addedEdge.edgeIndex]!.route.length >= 1);
   });
 
   it("round-trips Mermaid header/YAML and shareable URL hash with Unicode", () => {
@@ -168,7 +157,7 @@ zones:
   z1:
     shape: hex_hull
     nodes: [a, b]
-    label: { badge: "RT", text: "Group", style: split_pill, edge: E, side: outside, offset: 16px }
+    label: { badge: "RT", text: "Group", style: pill, edge: E, side: outside, offset: 16px }
 nodes:
   a: { at: [2, 2], type: resource }
   b: { at: [5, 2], type: profile }
@@ -255,13 +244,11 @@ edges:
     assert.equal(isLatticeAngle(bx - ax, by - ay, 0.5), true);
   });
 
-  it("moves a zone along with all enclosed stations, internal anchors, and waypoints", () => {
+  it("moves a zone along with all enclosed stations and waypoints", () => {
     const spec = parseMapYaml(`
 schema: rt-linkmap/v1
 id: zone-move-test
 title: Zone Move Test
-anchors:
-  inner_anc: [5, 3]
 zones:
   z1:
     shape: hex_hull
@@ -277,9 +264,6 @@ edges:
   in1->in2:
     type: rel/profile
     route: [[5, 3]]
-  in1->unlisted_inside:
-    type: rel/describedby
-    route: ["@inner_anc"]
 `);
     const lay = computeLayout(spec, DEFAULT_TOKENS);
     const snap = collectZoneContents(spec, lay, "z1");
@@ -287,23 +271,23 @@ edges:
     assert.ok(snap.stationIds.includes("in2"));
     assert.ok(snap.stationIds.includes("unlisted_inside"));
     assert.ok(!snap.stationIds.includes("ext"));
-    assert.deepEqual(snap.anchorIds, ["inner_anc"]);
     assert.equal(snap.waypoints.length, 1);
 
-    const moved = moveZoneWithContents(spec, snap, [5, 2], [7, 5]);
+    const { spec: moved } = commitSpec(moveZoneWithContents(spec, snap, [5, 2], [7, 5]));
     assert.deepEqual([moved.stations.ext!.col, moved.stations.ext!.row], [1, 2]);
     assert.deepEqual([moved.stations.in1!.col, moved.stations.in1!.row], [7, 5]);
 
-    // Check internal edge in1->in2 and in1->unlisted_inside still stay on 60°/90° lattice
+    // Check internal edge in1->in2 stays on 60°/90° lattice
     const movedLay = computeLayout(moved, DEFAULT_TOKENS);
+    const wp = moved.threads[1]!.route[0]!;
     const [x1, y1] = hexToPx(moved.stations.in1!.col, moved.stations.in1!.row, movedLay.gridR);
     const [x2, y2] = hexToPx(moved.stations.in2!.col, moved.stations.in2!.row, movedLay.gridR);
-    const [ax, ay] = hexToPx(moved.anchors.inner_anc!.col, moved.anchors.inner_anc!.row, movedLay.gridR);
-    assert.equal(isLatticeAngle(ax - x1, ay - y1, 0.5), true);
-    assert.equal(isLatticeAngle(x2 - ax, y2 - ay, 0.5), true);
+    const [wx, wy] = hexToPx(wp[0], wp[1], movedLay.gridR);
+    assert.equal(isLatticeAngle(wx - x1, wy - y1, 0.5), true);
+    assert.equal(isLatticeAngle(x2 - wx, y2 - wy, 0.5), true);
   });
 
-  it("computes and magnet-snaps ghosts for station, edge, and bundle labels", () => {
+  it("computes and magnet-snaps ghosts for station, edge, and bundle labels and writes overrides to lead member", () => {
     const spec = parseMapYaml(`
 schema: rt-linkmap/v1
 id: label-ghosts-test
@@ -312,16 +296,14 @@ layout:
   label:
     style: pill
     bundle: auto
-anchors:
-  fan: [4, 2]
 nodes:
   hub: { at: [1, 2], type: resource+, label: { text: "hub", pos: W, style: pill } }
   a1: { at: [7, 0], type: profile }
   a2: { at: [7, 4], type: profile }
   solo: { at: [4, 4], type: metadata }
 edges:
-  hub->a1: { type: rel/profile, route: ["@fan"] }
-  hub->a2: { type: rel/profile, route: ["@fan"] }
+  hub->a1: { type: rel/profile, route: ["3E"] }
+  hub->a2: { type: rel/profile, route: ["3E"] }
   hub->solo: { type: rel/describedby, route: ["3E"], label: { bundle: false } }
 `);
     const lay = computeLayout(spec, DEFAULT_TOKENS);
@@ -350,13 +332,22 @@ edges:
     assert.equal(snappedEdge.offset, "0px");
     assert.equal(snappedEdge.at, 0.5);
 
-    // Bundle ghosts & magnet-snap
+    // Bundle ghosts & magnet-snap write to lead member edge (bl.threadIndices[0]) without top-level bundles:
     assert.equal(lay.bundleLabels.length, 1);
     const bl = lay.bundleLabels[0]!;
     const bGhosts = computeBundleLabelGhosts(bl, lay);
     assert.ok(bGhosts.some((g) => g.key === "at:0.5"));
     const bSnap = resolveBundleLabelDrag([bl.label.x, bl.label.y], bl, lay);
     assert.ok(bSnap);
-    assert.equal(bSnap.override.offset, "0px");
+    assert.equal(bSnap.patch.labelOffset, "0px");
+    const updated = updateEdge(spec, bl.threadIndices[0]!, {
+      ...bSnap.patch,
+      labelBadge: "CON",
+      labelCount: 2,
+    });
+    const { spec: committed, yaml } = commitSpec(updated);
+    assert.doesNotMatch(yaml, /^bundles:/m);
+    assert.equal(committed.threads[bl.threadIndices[0]!]!.labelBadge, "CON");
+    assert.equal(committed.threads[bl.threadIndices[0]!]!.labelCount, 2);
   });
 });

@@ -228,10 +228,10 @@ export function StationInspector({
 
         <div className="insp-section">
           <h4>Status Indicator (`indicator`)</h4>
-          <div className="info-pill-grid" role="group" aria-label="Indicator icon presets">
+          <div className="indicator-grid" role="group" aria-label="Indicator icon presets">
             <button
               type="button"
-              className={`info-pill-btn ${st.indicator === null ? "active" : ""}`}
+              className={`indicator-btn ${st.indicator === null ? "active" : ""}`}
               aria-pressed={st.indicator === null}
               title={st.style === "missing" ? "Auto (? on missing)" : "None (auto)"}
               onClick={() => onCommitSpec(updateStation(spec, st.id, { indicator: null }))}
@@ -241,7 +241,7 @@ export function StationInspector({
             {(st.style === "missing" || st.indicator === false) && (
               <button
                 type="button"
-                className={`info-pill-btn ${st.indicator === false ? "active" : ""}`}
+                className={`indicator-btn ${st.indicator === false ? "active" : ""}`}
                 aria-pressed={st.indicator === false}
                 title="Hide default missing '?' indicator (indicator: false)"
                 onClick={() => onCommitSpec(updateStation(spec, st.id, { indicator: false }))}
@@ -255,7 +255,7 @@ export function StationInspector({
                 <button
                   key={p.icon}
                   type="button"
-                  className={`info-pill-btn ${active ? "active" : ""}`}
+                  className={`indicator-btn ${active ? "active" : ""}`}
                   aria-pressed={active}
                   aria-label={p.label}
                   title={p.label}
@@ -410,17 +410,36 @@ export function StationInspector({
               </select>
             </div>
           </div>
-          <div className="field">
-            <label htmlFor="st-label-text">Label Text (newline for multi-line)</label>
-            <textarea
-              id="st-label-text"
-              value={st.label}
-              onChange={(e) =>
-                onCommitSpec(updateStation(spec, st.id, { label: e.target.value }), {
-                  coalesceKey: `st-lbl-${st.id}`,
-                })
-              }
-            />
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="st-label-text">Label Text (newline for multi-line)</label>
+              <textarea
+                id="st-label-text"
+                value={st.label}
+                onChange={(e) =>
+                  onCommitSpec(updateStation(spec, st.id, { label: e.target.value }), {
+                    coalesceKey: `st-lbl-${st.id}`,
+                  })
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="st-label-badge">Label Badge</label>
+              <input
+                id="st-label-badge"
+                type="text"
+                value={st.labelBadge ?? ""}
+                placeholder="optional"
+                onChange={(e) =>
+                  onCommitSpec(
+                    updateStation(spec, st.id, {
+                      labelBadge: e.target.value.trim() ? e.target.value : null,
+                    }),
+                    { coalesceKey: `st-lbadge-${st.id}` },
+                  )
+                }
+              />
+            </div>
           </div>
           <div className="field-row">
             <div className="field">

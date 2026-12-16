@@ -2,9 +2,7 @@ import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { hexToPx, parseCompassStep, parseLaneEndpoints, slotOffsets, stepCompass } from "./lattice.js";
 import { DEFAULT_TOKENS, defaultStyleForFamily, mergeTokens, resolveFamily } from "./tokens.js";
 import type {
-  Anchor,
   BadgePos,
-  BundleOverride,
   CompassPos,
   CustomFamilyInput,
   Indicator,
@@ -28,18 +26,6 @@ const ALIGN_TO_ANCHOR: Record<string, TextAnchor> = {
   right: "end",
 };
 
-const LEGACY_BADGE_POS: Record<string, CompassPos> = {
-  CORNER: "NE",
-  TOP: "N",
-};
-
-const LEGACY_ZONE_POS: Record<string, CompassPos> = {
-  TL: "NW",
-  TR: "NE",
-  BL: "SW",
-  BR: "SE",
-};
-
 const OPPOSITE_DIR: Record<string, string> = {
   N: "S",
   S: "N",
@@ -51,16 +37,8 @@ const OPPOSITE_DIR: Record<string, string> = {
   SE: "NW",
 };
 
-export function normalizeLabelStyle(val: string): LabelStyle {
-  const s = val.trim().toLowerCase();
-  if (s === "halo" || s === "normal") return "normal";
-  return s as LabelStyle;
-}
-
-function normalizeCompassPos(raw: unknown, legacyMap?: Record<string, CompassPos>): string {
-  const s = String(raw).trim().toUpperCase();
-  if (legacyMap && s in legacyMap) return legacyMap[s]!;
-  return s;
+function normalizeCompassPos(raw: unknown): string {
+  return String(raw).trim().toUpperCase();
 }
 
 function parseCssClasses(raw: unknown): string[] {
@@ -127,11 +105,11 @@ function parseLayout(raw: Record<string, unknown>): LayoutConfig {
     typeof lay.label === "object" && lay.label !== null && !Array.isArray(lay.label)
       ? (lay.label as Record<string, unknown>)
       : {};
-  const rawStyle = lblCfg.style ?? lay.label_style ?? "pill";
-  const labelStyle = normalizeLabelStyle(String(rawStyle || "pill"));
+  const rawStyle = lblCfg.style ?? "pill";
+  const labelStyle = String(rawStyle || "pill").trim().toLowerCase() as LabelStyle;
   const labelRotate = lblCfg.rotate !== undefined ? Boolean(lblCfg.rotate) : true;
 
-  const blRaw = lblCfg.bundle ?? lay.bundle_labels ?? "false";
+  const blRaw = lblCfg.bundle ?? "false";
   const bundleLabels: "false" | "auto" =
     blRaw === true || String(blRaw).trim().toLowerCase() === "auto" ? "auto" : "false";
 
@@ -169,14 +147,14 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
     const bObj = badgeRaw as Record<string, unknown>;
     badge = bObj.text != null ? String(bObj.text) : null;
     if (bObj.pos != null) {
-      badgePos = (normalizeCompassPos(bObj.pos, LEGACY_BADGE_POS) || "NE") as BadgePos;
+      badgePos = (normalizeCompassPos(bObj.pos) || "NE") as BadgePos;
       badgePosExplicit = true;
     }
   } else if (badgeRaw != null) {
     badge = String(badgeRaw);
   }
 
-  const indRaw = "indicator" in nd ? nd.indicator : nd.info_pill;
+  const indRaw = nd.indicator;
   let indicator: Indicator | false | null = null;
   if (indRaw === false) {
     indicator = false;
@@ -193,6 +171,7 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
 
   const lblRaw = nd.label;
   let label = "";
+  let labelBadge: string | null = null;
   let labelPos: string | null = "N";
   let labelOffsetXY: [LengthValue, LengthValue] | null = null;
   let labelNudge: [LengthValue, LengthValue] = ["0px", "0px"];
@@ -205,6 +184,10 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
   } else if (typeof lblRaw === "object" && lblRaw !== null && !Array.isArray(lblRaw)) {
     const ld = lblRaw as Record<string, unknown>;
     label = String(ld.text ?? "");
+    if (ld.badge != null) {
+      const bVal = String(ld.badge).trim();
+      labelBadge = bVal || null;
+    }
     const pos = ld.pos ?? "N";
     if (typeof pos === "string") {
       labelPos = pos;
@@ -227,7 +210,7 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
       labelAnchor = ALIGN_TO_ANCHOR[al]!;
     }
     if (ld.style != null) {
-      labelStyle = normalizeLabelStyle(String(ld.style));
+      labelStyle = String(ld.style).trim().toLowerCase() as LabelStyle;
     }
     if (ld.max_chars != null) {
       labelMaxChars = Number(ld.max_chars);
@@ -246,6 +229,7 @@ function parseStation(nid: string, nd: Record<string, unknown>): Station {
     badgePosExplicit,
     indicator,
     label,
+    labelBadge,
     labelPos,
     labelOffsetXY,
     labelNudge,
@@ -373,8 +357,6 @@ interface EdgeRecord {
   params: string | null;
   route: Point[];
   rawRoute: unknown[];
-  firstAnchor: string | null;
-  lastAnchor: string | null;
   explicitLane: [number, number] | null;
   lane: number;
   laneEnd: number;
@@ -388,6 +370,7 @@ interface EdgeRecord {
   labelDx: number;
   labelDy: number;
   labelStyle: LabelStyle;
+  labelBadge: string | null;
   labelBundle: string | null;
   labelCount: number | false | null;
   gridPts: Point[];
@@ -571,86 +554,12 @@ function edge_records_get(arr: EdgeRecord[], idx: number): EdgeRecord {
   return arr[idx]!;
 }
 
-function parseAnchors(
-  rawAnchors: Record<string, unknown>,
-  stations: Record<string, Station>,
-): Record<string, Anchor> {
-  const anchors: Record<string, Anchor> = {};
-  for (const [aidRaw, aspec] of Object.entries(rawAnchors)) {
-    const aid = aidRaw.trim();
-    let col: number;
-    let row: number;
-    if (Array.isArray(aspec) && aspec.length === 2) {
-      col = Number(aspec[0]);
-      row = Number(aspec[1]);
-    } else if (typeof aspec === "object" && aspec !== null) {
-      const rec = aspec as Record<string, unknown>;
-      if ("at" in rec && Array.isArray(rec.at)) {
-        col = Number(rec.at[0]);
-        row = Number(rec.at[1]);
-      } else if ("from" in rec) {
-        const fromId = String(rec.from);
-        const st = stations[fromId];
-        if (!st) {
-          throw new Error(`Anchor ${JSON.stringify(aid)} references unknown station ${JSON.stringify(fromId)}.`);
-        }
-        let curC = st.col;
-        let curR = st.row;
-        const stepsRaw: unknown[] = [];
-        if (rec.step != null) stepsRaw.push(rec.step);
-        if (Array.isArray(rec.steps)) stepsRaw.push(...rec.steps);
-        for (const step of stepsRaw) {
-          const parsed = parseCompassStep(String(step));
-          if (!parsed) {
-            throw new Error(`Invalid step ${JSON.stringify(step)} in anchor ${JSON.stringify(aid)}.`);
-          }
-          [curC, curR] = stepCompass(curC, curR, parsed[0], parsed[1]);
-        }
-        col = curC;
-        row = curR;
-      } else {
-        throw new Error(`Anchor ${JSON.stringify(aid)} mapping must specify 'at' or 'from'.`);
-      }
-    } else {
-      throw new Error(`Anchor ${JSON.stringify(aid)} must be [col, row] or a mapping.`);
-    }
-    anchors[aid] = { id: aid, col, row, raw: aspec };
-  }
-  return anchors;
-}
-
-function parseBundles(rawBundles: Record<string, unknown>): Record<string, BundleOverride> {
-  const bundles: Record<string, BundleOverride> = {};
-  for (const [bid, bspec] of Object.entries(rawBundles)) {
-    const bd = (bspec as Record<string, unknown> | null) ?? {};
-    const cVal = bd.count;
-    const count: number | false | null =
-      cVal == null ? null : cVal === false ? false : Number(cVal);
-    bundles[bid] = {
-      id: bid,
-      text: bd.text != null ? String(bd.text) : null,
-      at: bd.at != null ? Number(bd.at) : null,
-      side: bd.side != null ? String(bd.side) : null,
-      offset: bd.offset !== undefined ? (bd.offset as LengthValue) : null,
-      rotate: bd.rotate !== undefined && bd.rotate !== null ? Boolean(bd.rotate) : null,
-      style: bd.style != null ? normalizeLabelStyle(String(bd.style)) : null,
-      count,
-      dx: Number(bd.dx ?? 0.0),
-      dy: Number(bd.dy ?? 0.0),
-      cssClasses: parseCssClasses(bd.class),
-      htmlId: bd.id != null && String(bd.id).trim() ? String(bd.id).trim() : null,
-    };
-  }
-  return bundles;
-}
-
 function resolveEdgeRoute(
   key: string,
   rawRouteSteps: unknown[],
   srcSt: Station | undefined,
   tgtSt: Station | undefined,
-  anchors: Record<string, Anchor>,
-): { routePts: Point[]; inlineSeg: number | null; firstAnchor: string | null; lastAnchor: string | null } {
+): { routePts: Point[]; inlineSeg: number | null } {
   const gapIndices: number[] = [];
   rawRouteSteps.forEach((st, idx) => {
     if (st === "..") gapIndices.push(idx);
@@ -666,8 +575,6 @@ function resolveEdgeRoute(
 
   const prefixPts: Point[] = [];
   let inlineSeg: number | null = null;
-  let firstAnchor: string | null = null;
-  let lastAnchor: string | null = null;
 
   let curC = srcSt?.col ?? 0.0;
   let curR = srcSt?.row ?? 0.0;
@@ -676,37 +583,24 @@ function resolveEdgeRoute(
       inlineSeg = prefixPts.length;
       continue;
     }
-    if (typeof step === "string" && step.startsWith("@")) {
-      const aid = step.slice(1).trim();
-      const anc = anchors[aid];
-      if (!anc) {
-        throw new Error(`Edge ${JSON.stringify(key)} references unknown anchor ${JSON.stringify(step)}.`);
-      }
-      curC = anc.col;
-      curR = anc.row;
-      if (prefixPts.length === 0) firstAnchor = aid;
-      lastAnchor = aid;
-      prefixPts.push([curC, curR]);
-    } else if (typeof step === "string") {
+    if (typeof step === "string") {
       const parsed = parseCompassStep(step);
       if (!parsed) {
         throw new Error(`Invalid route step ${JSON.stringify(step)} on edge ${JSON.stringify(key)}.`);
       }
       [curC, curR] = stepCompass(curC, curR, parsed[0], parsed[1]);
       prefixPts.push([curC, curR]);
-      lastAnchor = null;
     } else if (Array.isArray(step) && step.length === 2) {
       curC = Number(step[0]);
       curR = Number(step[1]);
       prefixPts.push([curC, curR]);
-      lastAnchor = null;
     } else {
       throw new Error(`Invalid route step ${JSON.stringify(step)} on edge ${JSON.stringify(key)}.`);
     }
   }
 
   if (!hasGap) {
-    return { routePts: prefixPts, inlineSeg, firstAnchor, lastAnchor };
+    return { routePts: prefixPts, inlineSeg };
   }
 
   const suffixConcrete = suffixRaw.filter((s) => s !== "$");
@@ -725,16 +619,7 @@ function resolveEdgeRoute(
   curR = tgtSt?.row ?? 0.0;
   for (let i = suffixConcrete.length - 1; i >= 0; i--) {
     const step = suffixConcrete[i]!;
-    if (typeof step === "string" && step.startsWith("@")) {
-      const aid = step.slice(1).trim();
-      const anc = anchors[aid];
-      if (!anc) {
-        throw new Error(`Edge ${JSON.stringify(key)} references unknown anchor ${JSON.stringify(step)}.`);
-      }
-      curC = anc.col;
-      curR = anc.row;
-      suffixPtsRev.push([curC, curR]);
-    } else if (typeof step === "string") {
+    if (typeof step === "string") {
       const parsed = parseCompassStep(step);
       if (!parsed) {
         throw new Error(`Invalid route step ${JSON.stringify(step)} on edge ${JSON.stringify(key)}.`);
@@ -768,28 +653,17 @@ function resolveEdgeRoute(
     routePts.push(pt);
   }
 
-  lastAnchor = null;
-  const lastStep = suffixConcrete[suffixConcrete.length - 1];
-  if (typeof lastStep === "string" && lastStep.startsWith("@")) {
-    lastAnchor = lastStep.slice(1).trim();
-  }
-
-  return { routePts, inlineSeg, firstAnchor, lastAnchor };
+  return { routePts, inlineSeg };
 }
 
 export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DEFAULT_TOKENS): MapSpec {
-  const layout = _parseLayout_alias(raw);
+  const layout = parseLayout(raw);
   const themeRaw =
     typeof raw.theme === "object" && raw.theme !== null && !Array.isArray(raw.theme)
       ? (raw.theme as Record<string, unknown>)
       : {};
 
   const customFamilies: Record<string, CustomFamilyInput> = {};
-  if (raw.families && typeof raw.families === "object") {
-    for (const [k, v] of Object.entries(raw.families as Record<string, CustomFamilyInput>)) {
-      customFamilies[k] = { ...v };
-    }
-  }
   if (themeRaw.families && typeof themeRaw.families === "object") {
     for (const [k, v] of Object.entries(themeRaw.families as Record<string, CustomFamilyInput>)) {
       customFamilies[k] = { ...v };
@@ -808,9 +682,6 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
     stations[nid] = parseStation(nid, nd);
   }
 
-  const anchors = parseAnchors((raw.anchors as Record<string, unknown> | undefined) ?? {}, stations);
-  const bundles = parseBundles((raw.bundles as Record<string, unknown> | undefined) ?? {});
-
   const zones: Zone[] = [];
   for (const [zid, zspec] of Object.entries((raw.zones as Record<string, Record<string, unknown>> | undefined) ?? {})) {
     const zraw: Record<string, unknown> = { ...zspec };
@@ -823,10 +694,10 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
       const ld = lbl as Record<string, unknown>;
       zraw.label = String(ld.text ?? "");
       if (ld.badge != null) zraw.label_badge = String(ld.badge);
-      if (ld.style != null) zraw.label_style = String(ld.style);
+      if (ld.style != null) zraw.label_style = String(ld.style).trim().toLowerCase();
       if ("edge" in ld) zraw.label_edge = ld.edge;
       if ("side" in ld) zraw.label_side = ld.side;
-      if (ld.pos != null) zraw.label_pos = normalizeCompassPos(ld.pos, LEGACY_ZONE_POS);
+      if (ld.pos != null) zraw.label_pos = normalizeCompassPos(ld.pos);
       if ("at" in ld) zraw.label_t = ld.at;
       if ("offset" in ld) zraw.label_offset = ld.offset;
       if (ld.rotate !== undefined && ld.rotate !== null) zraw.label_rotate = Boolean(ld.rotate);
@@ -834,7 +705,7 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
         zraw.label_anchor = ALIGN_TO_ANCHOR[ld.align];
       }
     } else if (zraw.label_pos != null) {
-      zraw.label_pos = normalizeCompassPos(zraw.label_pos, LEGACY_ZONE_POS);
+      zraw.label_pos = normalizeCompassPos(zraw.label_pos);
     }
     zones.push({ id: zid, raw: zraw, cssClasses: zClasses, htmlId: zHtmlId });
   }
@@ -866,12 +737,11 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
       );
 
       const rawRouteSteps = Array.isArray(ed.route) ? [...ed.route] : [];
-      const { routePts, inlineSeg, firstAnchor, lastAnchor } = resolveEdgeRoute(
+      const { routePts, inlineSeg } = resolveEdgeRoute(
         key,
         rawRouteSteps,
         stations[src],
         stations[tgt],
-        anchors,
       );
 
       const lblRaw = ed.label;
@@ -880,6 +750,7 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
       let labelAt = 0.5;
       let explicitSide: string | null = null;
       let labelStyle: LabelStyle = layout.labelStyle;
+      let labelBadge: string | null = null;
       let labelRotate = layout.labelRotate;
       let explicitOffset = false;
       let labelOffset: LengthValue = labelStyle === "pill" ? "0px" : "12.5px";
@@ -897,8 +768,12 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
         } else if (typeof lblRaw === "object" && lblRaw !== null && !Array.isArray(lblRaw)) {
           const ld = lblRaw as Record<string, unknown>;
           if (ld.style != null) {
-            labelStyle = normalizeLabelStyle(String(ld.style));
+            labelStyle = String(ld.style).trim().toLowerCase() as LabelStyle;
             if (!explicitOffset) labelOffset = labelStyle === "pill" ? "0px" : "12.5px";
+          }
+          if (ld.badge != null) {
+            const bVal = String(ld.badge).trim();
+            labelBadge = bVal || null;
           }
           if ("text" in ld) {
             label = ld.text === false ? "" : String(ld.text);
@@ -966,8 +841,6 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
         params,
         route: routePts,
         rawRoute: rawRouteSteps,
-        firstAnchor,
-        lastAnchor,
         explicitLane,
         lane: laneStart,
         laneEnd,
@@ -981,6 +854,7 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
         labelDx,
         labelDy,
         labelStyle,
+        labelBadge,
         labelBundle,
         labelCount,
         gridPts,
@@ -1014,10 +888,9 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
     labelDx: rec.labelDx,
     labelDy: rec.labelDy,
     labelStyle: rec.labelStyle,
+    labelBadge: rec.labelBadge,
     labelBundle: rec.labelBundle,
     labelCount: rec.labelCount,
-    firstAnchor: rec.firstAnchor,
-    lastAnchor: rec.lastAnchor,
     rawRoute: rec.rawRoute,
     cssClasses: rec.cssClasses,
     htmlId: rec.htmlId,
@@ -1028,8 +901,6 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
     title: String(raw.title),
     schema: String(raw.schema ?? "rt-linkmap/v1"),
     layout,
-    anchors,
-    bundles,
     customFamilies,
     themeCss,
     cssClasses,
@@ -1037,10 +908,6 @@ export function parseMapObject(raw: Record<string, unknown>, tokens: Tokens = DE
     stations,
     threads,
   };
-}
-
-function _parseLayout_alias(raw: Record<string, unknown>): LayoutConfig {
-  return parseLayout(raw);
 }
 
 export function parseMapYaml(yamlText: string, tokens: Tokens = DEFAULT_TOKENS): MapSpec {

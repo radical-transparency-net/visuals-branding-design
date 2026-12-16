@@ -25,7 +25,6 @@ import { mermaidToYaml, yamlToMermaid, yamlToMermaidFence } from "./core/mermaid
 import {
   addZone,
   commitSpec,
-  deleteAnchor,
   deleteEdge,
   deleteStation,
   deleteZone,
@@ -352,7 +351,6 @@ export function App() {
       if (k === "v") setTool("select");
       else if (k === "n") setTool("add_station");
       else if (k === "e") setTool("add_edge");
-      else if (k === "a") setTool("add_anchor");
       else if (k === "z") setTool("draw_zone");
       else if (k === "f") setTool("focus");
       else if (e.key === "Escape") {
@@ -375,10 +373,6 @@ export function App() {
           handleCommitSpec(deleteEdge(activeSpec, selection.index));
           setSelection(null);
           announce(`Deleted edge #${selection.index}`);
-        } else if (selection.kind === "anchor") {
-          handleCommitSpec(deleteAnchor(activeSpec, selection.id));
-          setSelection(null);
-          announce(`Deleted anchor @${selection.id}`);
         } else if (selection.kind === "zone") {
           handleCommitSpec(deleteZone(activeSpec, selection.id));
           setSelection(null);

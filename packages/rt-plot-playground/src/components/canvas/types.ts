@@ -1,6 +1,5 @@
 import {
   DEFAULT_TOKENS,
-  type BundleOverride,
   type ComputedLayout,
   type FocusFilter,
   type MapSpec,
@@ -41,7 +40,6 @@ export type DragState =
   | null
   | { kind: "pan"; startClientX: number; startClientY: number; startPanX: number; startPanY: number }
   | { kind: "station"; id: string; startCol: number; startRow: number; curCol: number; curRow: number; moved: boolean }
-  | { kind: "anchor"; id: string; startCol: number; startRow: number; curCol: number; curRow: number; moved: boolean }
   | { kind: "waypoint"; edgeIndex: number; wpIndex: number; curCol: number; curRow: number; moved: boolean }
   | { kind: "rect_corner"; zoneId: string; corner: "nw" | "se"; cells: [number, number, number, number]; moved: boolean }
   | { kind: "draw_zone"; startCol: number; startRow: number; curCol: number; curRow: number }
@@ -96,25 +94,31 @@ export type DragState =
   | {
       kind: "bundle_label";
       bundleId: string;
+      leadEdgeIndex: number;
       moved: boolean;
       activeGhostKey?: string;
       guideFrom?: Point;
       guideTo?: Point;
       readout?: string;
-      lastOverride?: Partial<Omit<BundleOverride, "id">>;
+      lastPatch?: {
+        labelAt: number;
+        labelSide: string;
+        labelOffset: string;
+        labelDx: number;
+        labelDy: number;
+      };
     };
 
 export type InlineEditState =
   | null
   | { kind: "station"; id: string; text: string; svgX: number; svgY: number }
   | { kind: "edge"; index: number; text: string; svgX: number; svgY: number }
-  | { kind: "bundle"; id: string; text: string; svgX: number; svgY: number }
   | {
       kind: "zone";
       id: string;
       text: string;
       badge: string;
-      isSplit: boolean;
+      hasBadgeField: boolean;
       focusField: "badge" | "text";
       svgX: number;
       svgY: number;
@@ -125,18 +129,8 @@ export const HEX_EDGES = ["E", "SE", "SW", "W", "NW", "NE"] as const;
 export const COMPASS_KEYS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 export const RECT_POSITIONS: RectCompassPos[] = ["NW", "N", "NE", "E", "SE", "S", "SW", "W"];
 
-const LEGACY_RECT_POS_MAP: Record<string, RectCompassPos> = {
-  TL: "NW",
-  TR: "NE",
-  BL: "SW",
-  BR: "SE",
-  TOP: "N",
-  CORNER: "NE",
-};
-
 export function normalizeRectPos(raw: unknown): RectCompassPos {
   const key = String(raw ?? "SW").trim().toUpperCase();
-  if (key in LEGACY_RECT_POS_MAP) return LEGACY_RECT_POS_MAP[key]!;
   if ((RECT_POSITIONS as readonly string[]).includes(key)) return key as RectCompassPos;
   return "SW";
 }

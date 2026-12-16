@@ -27,11 +27,14 @@ Before modifying visual assets, generators, or documentation, read:
 
 ## 3. Mandatory Verification Before Completion
 
-Whenever `lace_core.py`, `lace_font.py`, `logo/generate_logo.py`, `logo/preview.html`, `slideware/generate_slideware.py`, `slideware/preview.html`, `src/rt_plot/*`, `cartography/tokens.json`, `cartography/render_map.py`, `cartography/maps/*.map.yaml`, or `cartography/preview.html` is modified:
+Whenever `lace_core.py`, `lace_font.py`, `logo/generate_logo.py`, `logo/preview.html`, `slideware/generate_slideware.py`, `slideware/preview.html`, `src/rt_plot/*`, `packages/rt-plot/*`, `packages/rt-plot-playground/*`, `cartography/tokens.json`, `cartography/render_map.py`, `cartography/maps/*.map.yaml`, `cartography/examples/*.map.yaml`, or `cartography/preview.html` is modified:
 
-1. Validate cartography specs, run unit tests, and regenerate all vector and raster outputs:
+1. Validate cartography specs, run Python & TypeScript unit/parity tests, build the playground, and regenerate all vector and raster outputs (or run `make verify`):
    ```bash
-   PYTHONPATH=src python3 -m rt_plot check --strict && PYTHONPATH=src python3 -m unittest discover -s tests -v && python3 logo/generate_logo.py && python3 slideware/generate_slideware.py && python3 cartography/render_map.py
+   PYTHONPATH=src python3 -m rt_plot check --strict && PYTHONPATH=src python3 -m unittest discover -s tests -v
+   cd packages/rt-plot && npm run build && npm run typecheck && npm test
+   cd packages/rt-plot-playground && npm run typecheck && npm test && npm run build
+   python3 logo/generate_logo.py && python3 slideware/generate_slideware.py && python3 cartography/render_map.py
    ```
 2. Visually inspect the rendered PNG exports (`logo/png/*.png`, `logo/apple-touch-icon.png`, `slideware/png/*.png`, `cartography/png/*.png`) and headless browser screenshots of `logo/preview.html`, `slideware/preview.html`, and `cartography/preview.html` on both light and dark surfaces.
 

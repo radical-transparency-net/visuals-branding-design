@@ -2,10 +2,6 @@ schema: rt-linkmap/v1
 id: ex02-routes-and-corridors
 title: "Example 02: Compass Routes, $ Marker & Corridors"
 
-layout:
-  label:
-    style: normal
-
 nodes:
   hub:
     at: [0, 4]
@@ -43,6 +39,8 @@ edges:
   hub->catalog:
     type: rel/api-catalog
     route: [[2, 8], $]               # mix absolute [col, row] + '$'
+    label: { offset: 11px }
   catalog->hub:
     type: rel/item
     route: [$, [2, 8]]
+    label: { offset: 11px }

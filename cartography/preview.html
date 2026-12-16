@@ -341,6 +341,10 @@
 id: ex01-basics-and-modifiers
 title: "Example 01: Basics, Style Modifiers & Labels"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   doc:
     at: [0, 4]
@@ -421,9 +425,11 @@ edges:
   hub->catalog:
     type: rel/api-catalog
     route: [[2, 8], $]               # mix absolute [col, row] + '$'
+    label: { offset: 11px }
   catalog->hub:
     type: rel/item
-    route: [$, [2, 8]]`
+    route: [$, [2, 8]]
+    label: { offset: 11px }`
       },
       {
         stem: "ex03-zones-and-layout",
@@ -474,15 +480,19 @@ edges:
   root->api:
     type: robots/sitemap
     label: { side: bottom }
-  api->catalog: rel/api-catalog
-  catalog->api: rel/item`
+  api->catalog:
+    type: rel/api-catalog
+    label: { offset: 11px }
+  catalog->api:
+    type: rel/item
+    label: { offset: 11px }`
       },
       {
-        stem: "ex04-pills-bundles-anchors",
+        stem: "ex04-pills-bundles-routes",
         title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes",
-        summary: "Default rotated pill labels, layout.label.bundle: auto split-cap counts, centered fan-out arrivals, type? missing, and rotated split_pill zone",
+        summary: "Default rotated pill labels, layout.label.bundle: auto split-cap counts, centered fan-out arrivals, type? missing, and rotated pill badge zone",
         yaml: `schema: rt-linkmap/v1
-id: ex04-pills-bundles-anchors
+id: ex04-pills-bundles-routes
 title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes"
 
 layout:
@@ -499,7 +509,7 @@ zones:
     label:
       badge: "RT-P03"
       text: "Content Neg."
-      style: split_pill
+      style: pill
       edge: SE
       side: outside
       offset: 16px
@@ -528,7 +538,7 @@ edges:
   weblink->rep_jsonld: { type: rel/alternate, route: [3E] }
   weblink->rep_ttl: { type: rel/alternate, route: [3E] }
   weblink->missing_canon: { type: rel/canonical?, route: [$, 2SE], label: { at: 0.48 } }
-  weblink->missing_profile: { type: rel/profile?, state: dimmed, route: [3NE, $, 3E], label: { at: 0.55 } }`
+  weblink->missing_profile: { type: rel/profile?, state: dimmed, route: [$, 5NE], label: { at: 0.52 } }`
       },
       {
         stem: "ex05-workflow-prov-extensions",

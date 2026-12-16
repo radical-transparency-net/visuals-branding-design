@@ -13,7 +13,6 @@ import { pxToNearestHex } from "../../core/hexMath.js";
 import {
   collectZoneContents,
   insertEdgeWaypoint,
-  moveAnchor,
   moveStation,
   moveZoneWithContents,
 } from "../../core/mutations.js";
@@ -248,125 +247,103 @@ export function CanvasHitTargets(props: CanvasHitTargetsProps) {
         );
       })}
 
-      {/* 4. Bundle pill hit targets (drag for corridor ghosts, double-click to edit) */}
+      {/* 4. Bundle label hit targets (delegates edits/drags to lead member edge) */}
       {layout.bundleLabels.map((bl) => {
-        if (!bl.label.pillRect) return null;
-        const [rx, ry, rw, rh] = bl.label.pillRect;
-        const isSel = selection?.kind === "bundle" && selection.id === bl.id;
+        const leadIdx = bl.threadIndices[0] ?? 0;
+        const isSel =
+          selection?.kind === "edge" && bl.threadIndices.includes(selection.index);
+        const isLabelActive = Boolean(isSel && selection?.kind === "edge" && selection.labelActive);
         const ang = bl.label.angleDeg;
+        if (bl.label.pillRect) {
+          const [rx, ry, rw, rh] = bl.label.pillRect;
+          return (
+            <rect
+              key={`b_${bl.id}`}
+              className="canvas-focusable"
+              tabIndex={0}
+              role="button"
+              aria-label={`Bundle ${bl.label.text}`}
+              aria-pressed={isSel}
+              x={rx - 3}
+              y={ry - 3}
+              width={rw + 6}
+              height={rh + 6}
+              rx={rh / 2 + 2}
+              transform={ang ? `rotate(${ang} ${bl.label.obb.cx} ${bl.label.obb.cy})` : undefined}
+              fill="transparent"
+              stroke={isSel ? accentStroke : "transparent"}
+              strokeWidth={2}
+              strokeDasharray={isLabelActive ? "4 2" : undefined}
+              style={{ cursor: tool === "select" ? "grab" : "inherit" }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  props.onSelect({ kind: "edge", index: leadIdx, labelActive: true });
+                }
+              }}
+              onDoubleClick={(e) => {
+                if (tool !== "select") return;
+                e.stopPropagation();
+                openInlineForSelection({ kind: "edge", index: leadIdx });
+              }}
+              onPointerDown={(e) => {
+                if (inlineEdit) commitInlineEdit(inlineEdit);
+                if (tool === "select") {
+                  e.stopPropagation();
+                  props.onSelect({ kind: "edge", index: leadIdx, labelActive: true });
+                  setDrag({ kind: "bundle_label", bundleId: bl.id, leadEdgeIndex: leadIdx, moved: false });
+                }
+              }}
+            >
+              <title>Drag bundled label along corridor · Double-click to edit text</title>
+            </rect>
+          );
+        }
+        const polyPts = obbCorners(bl.label.obb)
+          .map(([x, y]) => `${x},${y}`)
+          .join(" ");
         return (
-          <rect
+          <polygon
             key={`b_${bl.id}`}
             className="canvas-focusable"
             tabIndex={0}
             role="button"
             aria-label={`Bundle ${bl.label.text}`}
             aria-pressed={isSel}
-            x={rx - 3}
-            y={ry - 3}
-            width={rw + 6}
-            height={rh + 6}
-            rx={rh / 2 + 2}
-            transform={ang ? `rotate(${ang} ${bl.label.obb.cx} ${bl.label.obb.cy})` : undefined}
+            points={polyPts}
             fill="transparent"
             stroke={isSel ? accentStroke : "transparent"}
             strokeWidth={2}
-            strokeDasharray={isSel && selection?.kind === "bundle" && selection.labelActive ? "4 2" : undefined}
+            strokeDasharray={isLabelActive ? "4 2" : undefined}
             style={{ cursor: tool === "select" ? "grab" : "inherit" }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 e.stopPropagation();
-                props.onSelect({ kind: "bundle", id: bl.id, labelActive: true });
+                props.onSelect({ kind: "edge", index: leadIdx, labelActive: true });
               }
             }}
             onDoubleClick={(e) => {
               if (tool !== "select") return;
               e.stopPropagation();
-              openInlineForSelection({ kind: "bundle", id: bl.id });
+              openInlineForSelection({ kind: "edge", index: leadIdx });
             }}
             onPointerDown={(e) => {
               if (inlineEdit) commitInlineEdit(inlineEdit);
               if (tool === "select") {
                 e.stopPropagation();
-                props.onSelect({ kind: "bundle", id: bl.id, labelActive: true });
-                setDrag({ kind: "bundle_label", bundleId: bl.id, moved: false });
+                props.onSelect({ kind: "edge", index: leadIdx, labelActive: true });
+                setDrag({ kind: "bundle_label", bundleId: bl.id, leadEdgeIndex: leadIdx, moved: false });
               }
             }}
           >
-            <title>Drag bundle pill to slide along corridor · Double-click to edit text</title>
-          </rect>
+            <title>Drag bundled label along corridor · Double-click to edit text</title>
+          </polygon>
         );
       })}
 
-      {/* 5. Named @anchor diamonds */}
-      {Object.values(spec.anchors).map((anc) => {
-        const [ax, ay] = cellToCanvas(anc.col, anc.row);
-        const isSel = selection?.kind === "anchor" && selection.id === anc.id;
-        return (
-          <g
-            key={`anc_${anc.id}`}
-            className="canvas-focusable"
-            tabIndex={0}
-            role="button"
-            aria-label={`Anchor @${anc.id} at ${anc.col}, ${anc.row}`}
-            aria-pressed={isSel}
-            transform={`translate(${ax}, ${ay})`}
-            style={{ cursor: tool === "select" ? "grab" : "inherit" }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                e.stopPropagation();
-                props.onSelect({ kind: "anchor", id: anc.id });
-              } else if (
-                e.key === "ArrowLeft" ||
-                e.key === "ArrowRight" ||
-                e.key === "ArrowUp" ||
-                e.key === "ArrowDown"
-              ) {
-                e.preventDefault();
-                e.stopPropagation();
-                const dc = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-                const dr = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-                const nc = anc.col + dc;
-                const nr = anc.row + dr;
-                props.onCommitSpec(moveAnchor(spec, anc.id, nc, nr), { coalesceKey: `anc-${anc.id}` });
-                props.onAnnounce?.(`Moved anchor @${anc.id} to ${nc}, ${nr}`);
-              }
-            }}
-            onPointerDown={(e) => {
-              if (tool !== "select") return;
-              if (inlineEdit) commitInlineEdit(inlineEdit);
-              e.stopPropagation();
-              props.onSelect({ kind: "anchor", id: anc.id });
-              setDrag({
-                kind: "anchor",
-                id: anc.id,
-                startCol: anc.col,
-                startRow: anc.row,
-                curCol: anc.col,
-                curRow: anc.row,
-                moved: false,
-              });
-            }}
-          >
-            <rect
-              x={-6}
-              y={-6}
-              width={12}
-              height={12}
-              transform="rotate(45)"
-              fill={isSel ? accentStroke : "#ffffff"}
-              fillOpacity={0.9}
-              stroke={accentStroke}
-              strokeWidth={1.8}
-            />
-            <title>@{anc.id} [{anc.col}, {anc.row}]</title>
-          </g>
-        );
-      })}
-
-      {/* 6. Selected edge: draggable waypoints + midpoint '+' bend inserters */}
+      {/* 5. Selected edge: draggable waypoints + midpoint '+' bend inserters */}
       {selectedThread && (() => {
         const th = selectedThread.thread;
         const srcSt = spec.stations[th.src];
@@ -379,9 +356,6 @@ export function CanvasHitTargets(props: CanvasHitTargetsProps) {
           ...wpCells,
           [tgtSt.col, tgtSt.row],
         ];
-        const nonMarkerSteps = (th.rawRoute.length > 0 ? th.rawRoute : []).filter(
-          (s) => s !== "$" && s !== "..",
-        );
 
         return (
           <g>
@@ -418,8 +392,6 @@ export function CanvasHitTargets(props: CanvasHitTargetsProps) {
 
             {wpCells.map(([wc, wr], wpIdx) => {
               const [wx, wy] = cellToCanvas(wc, wr);
-              const rawStep = nonMarkerSteps[wpIdx];
-              const isAnc = typeof rawStep === "string" && rawStep.startsWith("@");
               return (
                 <g
                   key={`wp_${wpIdx}`}
@@ -437,20 +409,7 @@ export function CanvasHitTargets(props: CanvasHitTargetsProps) {
                     });
                   }}
                 >
-                  {isAnc ? (
-                    <rect
-                      x={-7}
-                      y={-7}
-                      width={14}
-                      height={14}
-                      transform="rotate(45)"
-                      fill={accentStroke}
-                      stroke="#ffffff"
-                      strokeWidth={2}
-                    />
-                  ) : (
-                    <circle r={6.5} fill={accentStroke} stroke="#ffffff" strokeWidth={2} />
-                  )}
+                  <circle r={6.5} fill={accentStroke} stroke="#ffffff" strokeWidth={2} />
                 </g>
               );
             })}

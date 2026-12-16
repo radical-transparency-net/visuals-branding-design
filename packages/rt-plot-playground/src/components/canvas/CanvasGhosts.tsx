@@ -9,7 +9,7 @@ import {
   type ZoneLayout,
 } from "@radical-transparency/rt-plot";
 import type { BundleLabelGhost, EdgeLabelGhost, StationLabelGhost } from "../../core/labelDragMath.js";
-import { updateStation, updateZone, upsertBundleOverride } from "../../core/mutations.js";
+import { updateEdge, updateStation, updateZone } from "../../core/mutations.js";
 import type { ZoneLabelGhost } from "../../core/zoneLabelMath.js";
 import type { Selection, ToolMode } from "../../types/selection.js";
 import { applyEdgeLabelPosition, normalizeRectPos, type DragState } from "./types.js";
@@ -267,7 +267,7 @@ export function CanvasGhosts(props: CanvasGhostsProps) {
 
       {/* 9d. Bundle label corridor ghosts */}
       {activeLabelBundle && bundleLabelGhosts.length > 0 && (() => {
-        const bid = activeLabelBundle.id;
+        const leadIdx = activeLabelBundle.threadIndices[0] ?? 0;
         const activeKey = drag?.kind === "bundle_label" ? drag.activeGhostKey : undefined;
         return (
           <g aria-label="Bundle label placement ghosts">
@@ -282,16 +282,16 @@ export function CanvasGhosts(props: CanvasGhostsProps) {
                     if (tool !== "select") return;
                     e.stopPropagation();
                     props.onCommitSpec(
-                      upsertBundleOverride(spec, bid, {
-                        at: g.at,
-                        side: g.side,
-                        offset: g.offset,
-                        dx: 0,
-                        dy: 0,
+                      updateEdge(spec, leadIdx, {
+                        labelAt: g.at,
+                        labelSide: g.side,
+                        labelOffset: g.offset,
+                        labelDx: 0,
+                        labelDy: 0,
                       }),
                     );
-                    props.onSelect({ kind: "bundle", id: bid, labelActive: true });
-                    props.onAnnounce?.(`Snapped bundle ${bid} label to ${g.label}`);
+                    props.onSelect({ kind: "edge", index: leadIdx, labelActive: true });
+                    props.onAnnounce?.(`Snapped bundled label to ${g.label}`);
                   }}
                 >
                   <rect
@@ -377,34 +377,20 @@ export function CanvasGhosts(props: CanvasGhostsProps) {
         </g>
       )}
 
-      {/* Ghost previews for add_station / add_anchor / draw_zone / add_edge */}
-      {hoverCell && (tool === "add_station" || tool === "add_anchor") && (() => {
+      {/* Ghost previews for add_station / draw_zone / add_edge */}
+      {hoverCell && tool === "add_station" && (() => {
         const [hx, hy] = cellToCanvas(hoverCell[0], hoverCell[1]);
         const verts = pointyHexVertices(hx, hy, 18.5);
         return (
           <g pointerEvents="none" opacity={0.7}>
-            {tool === "add_station" ? (
-              <polygon
-                points={verts.map(([x, y]) => `${x},${y}`).join(" ")}
-                fill={accentStroke}
-                fillOpacity={0.14}
-                stroke={accentStroke}
-                strokeWidth={2}
-                strokeDasharray="4 3"
-              />
-            ) : (
-              <rect
-                x={hx - 7}
-                y={hy - 7}
-                width={14}
-                height={14}
-                transform={`rotate(45 ${hx} ${hy})`}
-                fill={accentStroke}
-                fillOpacity={0.25}
-                stroke={accentStroke}
-                strokeWidth={2}
-              />
-            )}
+            <polygon
+              points={verts.map(([x, y]) => `${x},${y}`).join(" ")}
+              fill={accentStroke}
+              fillOpacity={0.14}
+              stroke={accentStroke}
+              strokeWidth={2}
+              strokeDasharray="4 3"
+            />
             <text
               x={hx}
               y={hy - 26}

@@ -42,16 +42,15 @@ edges:
     assert.equal(isLatticeAngle(x1 - x0, y1 - y0), true);
   });
 
-  it("supports anchors, pill labels, bulk bundles, missing nodes, and chevron suppression", () => {
+  it("supports pill labels, bulk bundles, member overrides, missing nodes, and chevron suppression", () => {
     const yaml = `
 schema: rt-linkmap/v1
 id: ts-pill-bundle
 title: TS Pill & Bundle
 layout:
-  label_style: pill
-  bundle_labels: auto
-anchors:
-  nw_fan: { from: hub, step: 3NW }
+  label:
+    style: pill
+    bundle: auto
 nodes:
   hub:
     at: [5, 6]
@@ -60,11 +59,15 @@ nodes:
   ls1: { at: [0, 3], type: linkset }
   ls2: { at: [2, 0], type: linkset }
   ls3: { at: [4, 1], type: linkset }
+  alt1: { at: [12, 4], type: representation }
+  alt2: { at: [12, 8], type: representation }
   solo: { at: [5, 10], type: pid? }
 edges:
-  hub->ls1: { type: rel/linkset, route: ["@nw_fan"] }
-  hub->ls2: { type: rel/linkset, route: ["@nw_fan"] }
-  hub->ls3: { type: rel/linkset, route: ["@nw_fan"] }
+  hub->ls1: { type: rel/linkset, route: ["3NW"] }
+  hub->ls2: { type: rel/linkset, route: ["3NW"] }
+  hub->ls3: { type: rel/linkset, route: ["3NW"] }
+  hub->alt1: { type: rel/alternate, route: ["6E"], label: { bundle: named_grp, seg: 0, badge: ALT, count: 2 } }
+  hub->alt2: { type: rel/alternate, route: ["6E"], label: { bundle: named_grp, seg: 0 } }
   hub->solo: { type: rel/canonical?, label: { bundle: false } }
 `;
     const spec = parseMapYaml(yaml);
@@ -72,13 +75,18 @@ edges:
     const report = validateMap(spec);
     assert.equal(report.strictOk, true, JSON.stringify(report.issues));
     assert.ok(report.layout);
-    assert.equal(report.layout.bundleLabels.length, 1);
-    assert.equal(report.layout.bundleLabels[0]!.label.text, "rel=linkset");
-    assert.equal(report.layout.bundleLabels[0]!.label.countText, "3");
+    const pairs = report.layout.bundleLabels
+      .map((bl) => [bl.label.text, bl.label.badgeText ?? null, bl.label.countText ?? null])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    assert.deepEqual(pairs, [
+      ["rel=alternate", "ALT", "2"],
+      ["rel=linkset", null, "3"],
+    ]);
 
     const svg = renderMapSvg(spec, { theme: "light", layout: report.layout });
     assert.match(svg, /bundle-label-pill/);
     assert.match(svg, /pill-count-cap/);
+    assert.match(svg, /pill-badge-cap/);
     assert.match(svg, /node-hex-missing/);
     assert.match(svg, /station-label-pill/);
     assert.match(svg, /id="rt-plot-ts-pill-bundle-light"/);
@@ -98,13 +106,15 @@ edges:
       {
         id: "prov-ts",
         title: "PROV TS",
-        layout: { label_style: "pill" },
-        families: {
-          prov_flow: {
-            label: "PROV Flow",
-            relations: ["prov:wasInformedBy"],
-            light: "#a62c4b",
-            dark: "#f07896",
+        layout: { label: { style: "pill" } },
+        theme: {
+          families: {
+            prov_flow: {
+              label: "PROV Flow",
+              types: ["prov:wasInformedBy"],
+              light: "#a62c4b",
+              dark: "#f07896",
+            },
           },
         },
         zones: {
@@ -112,14 +122,14 @@ edges:
             shape: "hex_hull",
             nodes: ["a1", "a2"],
             family: "prov_flow",
-            label: { badge: "STEP", text: "Flow", style: "split_pill", edge: "NE", side: "outside" },
+            label: { badge: "STEP", text: "Flow", style: "pill", edge: "NE", side: "outside" },
           },
         },
         nodes: {
           ag: {
             at: [0, 2],
             type: "agent",
-            badge: { text: "AGENT", pos: "top" },
+            badge: { text: "AGENT", pos: "N" },
             label: { text: "wrx-long-name", pos: "W", max_chars: 8 },
           },
           a1: { at: [4, 2], type: "concept" },
@@ -147,7 +157,8 @@ edges:
     });
     assert.match(svgFocused, /data-station-id="ag"/);
     assert.match(svgFocused, /data-zone-id="z1"/);
-    assert.match(svgFocused, /zone-split-pill/);
+    assert.match(svgFocused, /zone-pill/);
+    assert.match(svgFocused, /zone-pill-badge-bg/);
     assert.match(svgFocused, /opacity="0\.22"/);
 
     const yamlRoundTrip = serializeMapYaml(spec);
@@ -195,7 +206,7 @@ edges:
     assert.equal(parsed.theme, "dark");
   });
 
-  it("supports station indicator + legacy info_pill, 8-way NESW, and zone edgeMap", () => {
+  it("supports station indicator, unified normal/pill badges, 8-way NESW, and legacy rejection", () => {
     const yamlText = `
 schema: rt-linkmap/v1
 id: indicator-ts
@@ -204,17 +215,18 @@ zones:
   zpoly:
     shape: hex_hull
     nodes: [s_info, s_check]
-    label: { badge: "Z1", text: "Zone", style: split_pill, edge: E, side: outside }
+    label: { badge: "Z1", text: "Zone", style: pill, edge: E, side: outside }
   zrect:
     shape: rect
     cells: [0, 0, 8, 4]
-    label: { text: "Rect", pos: N, side: inside }
+    label: { badge: "R0", text: "Rect", style: normal, pos: N, side: inside }
 nodes:
-  s_info: { at: [1, 1], type: resource, indicator: i }
-  s_check: { at: [4, 1], type: profile, indicator: { icon: check, tone: ok, pos: SW }, badge: { text: "OK", pos: SE } }
-  s_hide: { at: [7, 1], type: pid?, indicator: false }
-  s_x: { at: [1, 3], type: api, info_pill: { icon: x, tone: danger, pos: NW } }
-edges: {}
+  s_info: { at: [1, 1], type: resource, indicator: i, label: { badge: "S1", text: "Info", pos: W } }
+  s_check: { at: [5, 1], type: profile, indicator: { icon: check, tone: ok, pos: SW }, badge: { text: "OK", pos: SE }, label: { badge: "S2", text: "Check", style: pill, pos: N } }
+  s_hide: { at: [8, 1], type: pid?, indicator: false }
+  s_x: { at: [1, 3], type: api, indicator: { icon: x, tone: danger, pos: NW } }
+edges:
+  s_info->s_check: { type: rel/profile, label: { badge: "P", text: "conforms", style: normal } }
 `;
     const spec = parseMapYaml(yamlText);
     const report = validateMap(spec);
@@ -223,6 +235,11 @@ edges: {}
 
     assert.ok(report.layout.zones[0]!.edgeMap);
     assert.ok("E" in report.layout.zones[0]!.edgeMap!);
+    assert.equal(report.layout.zones[1]!.label?.text, "R0 · Rect");
+    assert.equal(report.layout.stations.s_info!.label?.text, "S1 · Info");
+    assert.equal(report.layout.stations.s_check!.label?.badgeText, "S2");
+    assert.ok((report.layout.stations.s_check!.label?.splitBadgeW ?? 0) > 0);
+    assert.equal(report.layout.threads[0]!.label?.text, "P · conforms");
 
     assert.ok(report.layout.stations.s_info!.indicatorCenter);
     assert.equal(report.layout.stations.s_check!.indicatorTone, "ok");
@@ -236,14 +253,17 @@ edges: {}
     assert.match(svg, /data-icon="i"/);
     assert.match(svg, /data-icon="check"/);
     assert.match(svg, /data-icon="x"/);
+    assert.match(svg, /station-pill-badge-bg/);
     assert.doesNotMatch(svg, /class="missing-q-bg"/);
 
     const serialized = serializeMapYaml(spec);
     assert.match(serialized, /indicator:/);
-    assert.doesNotMatch(serialized, /info_pill:/);
+    assert.match(serialized, /badge: R0/);
+    assert.match(serialized, /badge: S1/);
     const roundTrip = parseMapYaml(serialized);
     assert.equal(roundTrip.stations.s_hide!.indicator, false);
     assert.deepEqual(roundTrip.stations.s_check!.indicator, { icon: "check", tone: "ok", pos: "SW" });
+    assert.equal(roundTrip.stations.s_info!.labelBadge, "S1");
 
     const bad = parseMapObject({
       id: "bad-tone",
@@ -253,6 +273,18 @@ edges: {}
     });
     const badRep = validateMap(bad);
     assert.equal(badRep.ok, false);
+
+    for (const badStyle of ["halo", "split_pill"] as const) {
+      const legacySpec = parseMapObject({
+        id: `legacy-${badStyle}`,
+        title: "Legacy Rejected",
+        zones: { z: { shape: "rect", cells: [0, 0, 2, 2], label: { text: "Z", style: badStyle } } },
+        nodes: { a: { at: [0, 0], type: "resource", badge: { text: "B", pos: "top" }, label: { text: "A", style: badStyle } } },
+        edges: {},
+      });
+      const legacyRep = validateMap(legacySpec);
+      assert.equal(legacyRep.ok, false);
+    }
   });
 
   it("supports .. bridge routes, nested layout.label, theme.css, class/id, and multi-SVG isolation", async () => {

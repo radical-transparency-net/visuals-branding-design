@@ -1,7 +1,6 @@
 import type { LabelStyle } from "@radical-transparency/rt-plot";
 import { useState } from "react";
 import {
-  addAnchor,
   addZone,
   deleteCustomFamily,
   updateDiagramMeta,
@@ -13,12 +12,10 @@ import { CommitTextInput, parseCssClassInput, type InspectorPanelProps } from ".
 export function MapSettingsInspector({
   spec,
   stationIds,
-  anchorIds,
   onSelect,
   onCommitSpec,
 }: InspectorPanelProps & {
   stationIds: string[];
-  anchorIds: string[];
 }) {
   const [newFamKey, setNewFamKey] = useState("custom_rel");
   const [newFamType, setNewFamType] = useState("prov:wasDerivedFrom");
@@ -166,37 +163,6 @@ export function MapSettingsInspector({
 
         <div className="insp-section">
           <h4>
-            Anchors ({anchorIds.length})
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                let i = 1;
-                while (`anchor_${i}` in spec.anchors) i++;
-                const aid = `anchor_${i}`;
-                onCommitSpec(addAnchor(spec, aid, 2, 2));
-                onSelect({ kind: "anchor", id: aid });
-              }}
-            >
-              + Add
-            </button>
-          </h4>
-          <div className="chip-list">
-            {anchorIds.map((aid) => (
-              <button
-                key={aid}
-                type="button"
-                className="chip"
-                onClick={() => onSelect({ kind: "anchor", id: aid })}
-              >
-                @{aid}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="insp-section">
-          <h4>
             Zones ({spec.zones.length})
             <button
               type="button"
@@ -232,7 +198,7 @@ export function MapSettingsInspector({
           {Object.entries(spec.customFamilies).map(([fk, fam]) => (
             <div key={fk} className="route-step-row">
               <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", flex: 1 }}>
-                {fk} ({(fam.types ?? fam.relations ?? []).join(", ")})
+                {fk} ({(fam.types ?? []).join(", ")})
               </span>
               <button
                 type="button"

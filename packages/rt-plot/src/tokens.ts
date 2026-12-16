@@ -165,7 +165,7 @@ export function mergeTokens(base: Tokens, overrides?: TokenOverrides | null): To
   if (overrides.families) {
     for (const [k, ov] of Object.entries(overrides.families)) {
       const b = families[k];
-      const rawRels = ov.types ?? ov.relations;
+      const rawRels = ov.types;
       families[k] = {
         key: k,
         label: ov.label ?? b?.label ?? k,

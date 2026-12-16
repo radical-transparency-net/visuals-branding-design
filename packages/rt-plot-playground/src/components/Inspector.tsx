@@ -5,8 +5,6 @@ import {
   type MapSpec,
 } from "@radical-transparency/rt-plot";
 import type { Selection } from "../types/selection.js";
-import { AnchorInspector } from "./inspector/AnchorInspector.js";
-import { BundleInspector } from "./inspector/BundleInspector.js";
 import { EdgeInspector } from "./inspector/EdgeInspector.js";
 import { MapSettingsInspector } from "./inspector/MapSettingsInspector.js";
 import { MultiStationInspector, StationInspector } from "./inspector/StationInspector.js";
@@ -26,7 +24,6 @@ export function Inspector(props: InspectorProps) {
   const effTokens = effectiveTokens(spec, DEFAULT_TOKENS);
   const familyKeys = Object.keys(effTokens.families);
   const stationIds = Object.keys(spec.stations);
-  const anchorIds = Object.keys(spec.anchors);
 
   if (selection?.kind === "station" && selection.extraIds && selection.extraIds.length > 0) {
     return (
@@ -67,18 +64,6 @@ export function Inspector(props: InspectorProps) {
     );
   }
 
-  if (selection?.kind === "anchor" && spec.anchors[selection.id]) {
-    return (
-      <AnchorInspector
-        spec={spec}
-        anchor={spec.anchors[selection.id]!}
-        stationIds={stationIds}
-        onSelect={onSelect}
-        onCommitSpec={onCommitSpec}
-      />
-    );
-  }
-
   const foundZone = selection?.kind === "zone" ? spec.zones.find((z) => z.id === selection.id) : undefined;
   if (selection?.kind === "zone" && foundZone) {
     return (
@@ -95,24 +80,10 @@ export function Inspector(props: InspectorProps) {
     );
   }
 
-  const foundBundle =
-    selection?.kind === "bundle" ? layout.bundleLabels.find((b) => b.id === selection.id) : undefined;
-  if (selection?.kind === "bundle" && foundBundle) {
-    return (
-      <BundleInspector
-        spec={spec}
-        bundle={foundBundle}
-        onSelect={onSelect}
-        onCommitSpec={onCommitSpec}
-      />
-    );
-  }
-
   return (
     <MapSettingsInspector
       spec={spec}
       stationIds={stationIds}
-      anchorIds={anchorIds}
       onSelect={onSelect}
       onCommitSpec={onCommitSpec}
     />

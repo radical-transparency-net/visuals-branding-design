@@ -2,10 +2,6 @@ schema: rt-linkmap/v1
 id: rt-p04-no-landing-page-solution
 title: "RT-P04: No Landing Page Solution"
 
-layout:
-  label:
-    style: normal
-
 nodes:
   pid:
     at: [2, 0]
@@ -35,7 +31,7 @@ edges:
   pid->core:
     type: redirect
     route: [$, 4E]
-    label: { side: top, offset: 13px }
+    label: { offset: 0px }
   core->pid:
     type: rel/cite-as
     route: [$, 4W]

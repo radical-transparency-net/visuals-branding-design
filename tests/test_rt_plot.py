@@ -345,33 +345,35 @@ edges:
         self.assertFalse(rep_node.ok)
         self.assertIn("semantic", {i.code for i in rep_node.issues})
 
-    def test_anchors_pills_bulk_bundles_and_chevron_suppression(self) -> None:
+    def test_pills_bulk_bundles_member_overrides_and_chevron_suppression(self) -> None:
         spec = parse_map_dict(
             {
                 "id": "pill-bundle-test",
                 "title": "Pill & Bundle Test",
-                "layout": {"label_style": "pill", "bundle_labels": "auto"},
-                "anchors": {
-                    "nw_fan": {"from": "hub", "step": "3NW"},
-                },
-                "bundles": {
-                    "named_grp": {"text": "rel=alternate", "count": 2},
-                },
+                "layout": {"label": {"style": "pill", "bundle": "auto"}},
                 "nodes": {
                     "hub": {"at": [5, 6], "type": "resource+", "label": {"text": "weblink", "pos": "W", "style": "pill"}},
                     "ls1": {"at": [0, 3], "type": "linkset"},
                     "ls2": {"at": [2, 0], "type": "linkset"},
                     "ls3": {"at": [4, 1], "type": "linkset"},
-                    "alt1": {"at": [10, 4], "type": "representation"},
-                    "alt2": {"at": [10, 8], "type": "representation"},
+                    "alt1": {"at": [12, 4], "type": "representation"},
+                    "alt2": {"at": [12, 8], "type": "representation"},
                     "solo": {"at": [5, 10], "type": "pid?"},
                 },
                 "edges": {
-                    "hub->ls1": {"type": "rel/linkset", "route": ["@nw_fan"]},
-                    "hub->ls2": {"type": "rel/linkset", "route": ["@nw_fan"]},
-                    "hub->ls3": {"type": "rel/linkset", "route": ["@nw_fan"]},
-                    "hub->alt1": {"type": "rel/alternate", "route": ["4E"], "label": {"bundle": "named_grp", "seg": 0}},
-                    "hub->alt2": {"type": "rel/alternate", "route": ["4E"], "label": {"bundle": "named_grp", "seg": 0}},
+                    "hub->ls1": {"type": "rel/linkset", "route": ["3NW"]},
+                    "hub->ls2": {"type": "rel/linkset", "route": ["3NW"]},
+                    "hub->ls3": {"type": "rel/linkset", "route": ["3NW"]},
+                    "hub->alt1": {
+                        "type": "rel/alternate",
+                        "route": ["6E"],
+                        "label": {"bundle": "named_grp", "seg": 0, "badge": "ALT", "count": 2},
+                    },
+                    "hub->alt2": {
+                        "type": "rel/alternate",
+                        "route": ["6E"],
+                        "label": {"bundle": "named_grp", "seg": 0},
+                    },
                     "hub->solo": {"type": "rel/canonical?", "label": {"bundle": False}},
                 },
             },
@@ -382,8 +384,8 @@ edges:
         rep = validate_map(spec, self.tokens)
         self.assertTrue(rep.strict_ok, msg=str(rep.issues))
         assert rep.layout is not None
-        bundle_pairs = sorted((bl.label.text, bl.label.count_text) for bl in rep.layout.bundle_labels)
-        self.assertEqual(bundle_pairs, [("rel=alternate", "2"), ("rel=linkset", "3")])
+        bundle_pairs = sorted((bl.label.text, bl.label.badge_text, bl.label.count_text) for bl in rep.layout.bundle_labels)
+        self.assertEqual(bundle_pairs, [("rel=alternate", "ALT", "2"), ("rel=linkset", None, "3")])
         # Fan-out edges sharing only the departing trunk keep their target ends centered (lane_end == 0)
         ls_edges = [th for th in spec.threads if th.tgt.startswith("ls")]
         self.assertTrue(all(abs(th.lane_end) < 1e-6 for th in ls_edges))
@@ -400,6 +402,7 @@ edges:
         svg_str = render_map_svg(spec, self.tokens, theme="light", layout=rep.layout)
         self.assertIn("bundle-label-pill", svg_str)
         self.assertIn("pill-count-cap", svg_str)
+        self.assertIn("pill-badge-cap", svg_str)
         self.assertIn("node-hex-missing", svg_str)
         self.assertIn("station-label-pill", svg_str)
 
@@ -415,13 +418,15 @@ edges:
             {
                 "id": "prov-focus-test",
                 "title": "PROV & Focus",
-                "layout": {"label_style": "pill"},
-                "families": {
-                    "prov_flow": {
-                        "label": "PROV Flow",
-                        "relations": ["prov:wasInformedBy"],
-                        "light": "#a62c4b",
-                        "dark": "#f07896",
+                "layout": {"label": {"style": "pill"}},
+                "theme": {
+                    "families": {
+                        "prov_flow": {
+                            "label": "PROV Flow",
+                            "types": ["prov:wasInformedBy"],
+                            "light": "#a62c4b",
+                            "dark": "#f07896",
+                        }
                     }
                 },
                 "zones": {
@@ -429,11 +434,11 @@ edges:
                         "shape": "hex_hull",
                         "nodes": ["a1", "a2"],
                         "family": "prov_flow",
-                        "label": {"badge": "STEP", "text": "Flow", "style": "split_pill", "edge": "NE", "side": "outside"},
+                        "label": {"badge": "STEP", "text": "Flow", "style": "pill", "edge": "NE", "side": "outside"},
                     }
                 },
                 "nodes": {
-                    "ag": {"at": [0, 2], "type": "agent", "badge": {"text": "AGENT", "pos": "top"}, "label": {"text": "wrx-long-name", "pos": "W", "max_chars": 8}},
+                    "ag": {"at": [0, 2], "type": "agent", "badge": {"text": "AGENT", "pos": "N"}, "label": {"text": "wrx-long-name", "pos": "W", "max_chars": 8}},
                     "a1": {"at": [4, 2], "type": "concept"},
                     "a2": {"at": [9, 2], "type": "concept", "state": "dimmed"},
                 },
@@ -460,7 +465,8 @@ edges:
         )
         self.assertIn('data-station-id="ag"', svg_focused)
         self.assertIn('data-zone-id="z1"', svg_focused)
-        self.assertIn("zone-split-pill", svg_focused)
+        self.assertIn("zone-pill", svg_focused)
+        self.assertIn("zone-pill-badge-bg", svg_focused)
         self.assertIn('opacity="0.22"', svg_focused)
 
         # Round-trip YAML serialization preserves canvas dimensions & thread geometry
@@ -475,27 +481,29 @@ edges:
             [tl.path_d for tl in rep.layout.threads],
         )
 
-    def test_station_info_pill_and_rect_zone_label_pos(self) -> None:
+    def test_station_indicator_badges_and_rect_zone_label_pos(self) -> None:
         spec = parse_map_dict(
             {
-                "id": "info-pill-test",
-                "title": "Info Pill Test",
+                "id": "indicator-badge-test",
+                "title": "Indicator & Badge Test",
                 "zones": {
                     "zrect": {
                         "shape": "rect",
                         "cells": [0, 0, 6, 4],
-                        "label": {"text": "Rect", "pos": "TR", "side": "outside", "offset": "14px"},
+                        "label": {"badge": "LVL0", "text": "Rect", "style": "normal", "pos": "NE", "side": "outside", "offset": "14px"},
                     }
                 },
                 "nodes": {
-                    "s_info": {"at": [1, 1], "type": "resource", "info_pill": "i"},
-                    "s_check": {"at": [3, 1], "type": "profile", "info_pill": {"icon": "check", "tone": "ok"}},
-                    "s_hide": {"at": [5, 1], "type": "pid?", "info_pill": False},
-                    "s_custom": {"at": [1, 3], "type": "api", "info_pill": {"icon": "v2", "tone": "conformity"}},
-                    "s_lock": {"at": [3, 3], "type": "metadata", "info_pill": "lock"},
-                    "s_clock": {"at": [5, 3], "type": "version", "info_pill": {"icon": "clock", "tone": "warn"}},
+                    "s_info": {"at": [1, 1], "type": "resource", "indicator": "i", "label": {"badge": "S1", "text": "Normal", "pos": "W"}},
+                    "s_check": {"at": [5, 1], "type": "profile", "indicator": {"icon": "check", "tone": "ok"}, "label": {"badge": "S2", "text": "Pill", "style": "pill", "pos": "N"}},
+                    "s_hide": {"at": [8, 1], "type": "pid?", "indicator": False},
+                    "s_custom": {"at": [1, 3], "type": "api", "indicator": {"icon": "v2", "tone": "conformity"}},
+                    "s_lock": {"at": [3, 3], "type": "metadata", "indicator": "lock"},
+                    "s_clock": {"at": [5, 3], "type": "version", "indicator": {"icon": "clock", "tone": "warn"}},
                 },
-                "edges": {},
+                "edges": {
+                    "s_info->s_check": {"type": "rel/profile", "label": {"badge": "P", "text": "conforms", "style": "normal"}},
+                },
             },
             self.tokens,
         )
@@ -506,6 +514,14 @@ edges:
         self.assertEqual(rep.layout.stations["s_check"].indicator_tone, "ok")
         self.assertIsNone(rep.layout.stations["s_hide"].indicator_center)
         self.assertIsNone(rep.layout.stations["s_hide"].missing_badge_center)
+        # style: normal glues badge as "{badge} · {text}" across zone, station, and edge
+        self.assertEqual(rep.layout.zones[0].label.text, "LVL0 \u00b7 Rect")
+        self.assertEqual(rep.layout.stations["s_info"].label.text, "S1 \u00b7 Normal")
+        self.assertEqual(rep.layout.threads[0].label.text, "P \u00b7 conforms")
+        # style: pill preserves split badge_text + split_badge_w
+        self.assertEqual(rep.layout.stations["s_check"].label.badge_text, "S2")
+        self.assertEqual(rep.layout.stations["s_check"].label.text, "Pill")
+        self.assertGreater(rep.layout.stations["s_check"].label.split_badge_w, 0)
 
         svg_str = render_map_svg(spec, self.tokens, theme="light", layout=rep.layout)
         self.assertIn('data-icon="i"', svg_str)
@@ -514,16 +530,20 @@ edges:
         self.assertIn('data-icon="v2"', svg_str)
         self.assertIn('data-icon="lock"', svg_str)
         self.assertIn('data-icon="clock"', svg_str)
+        self.assertIn("station-pill-badge-bg", svg_str)
         self.assertNotIn('class="missing-q-bg"', svg_str)
 
-        # Round-trip YAML serializes canonical indicator & normalized NESW pos
+        # Round-trip YAML serializes canonical indicator, badge & normal/pill style
         yaml_text = serialize_map_yaml(spec)
         self.assertIn("indicator:", yaml_text)
-        self.assertNotIn("info_pill:", yaml_text)
+        self.assertIn("badge: S1", yaml_text)
+        self.assertIn("badge: LVL0", yaml_text)
         reparsed = parse_map_dict(yaml.load(yaml_text, Loader=_UniqueKeyLoader), self.tokens)
         self.assertFalse(reparsed.stations["s_hide"].indicator)
         self.assertEqual(reparsed.stations["s_check"].indicator.icon, "check")
         self.assertEqual(reparsed.stations["s_check"].indicator.tone, "ok")
+        self.assertEqual(reparsed.stations["s_info"].label_badge, "S1")
+        self.assertEqual(reparsed.threads[0].label_badge, "P")
         self.assertEqual(reparsed.zones[0].raw.get("label_pos"), "NE")
 
         # Invalid tone fails validation
@@ -539,6 +559,45 @@ edges:
         bad_rep = validate_map(bad_spec, self.tokens)
         self.assertFalse(bad_rep.ok)
         self.assertIn("semantic", {i.code for i in bad_rep.issues})
+
+    def test_rejects_removed_legacy_aliases_and_sections(self) -> None:
+        for legacy_label_style in ("halo", "split_pill"):
+            spec = parse_map_dict(
+                {
+                    "id": f"bad-{legacy_label_style}",
+                    "title": "Legacy Rejected",
+                    "zones": {
+                        "z": {"shape": "rect", "cells": [0, 0, 2, 2], "label": {"text": "Z", "style": legacy_label_style}},
+                    },
+                    "nodes": {"a": {"at": [0, 0], "type": "resource", "label": {"text": "A", "style": legacy_label_style}}},
+                    "edges": {},
+                },
+                self.tokens,
+            )
+            rep = validate_map(spec, self.tokens)
+            self.assertFalse(rep.ok)
+            self.assertIn("semantic", {i.code for i in rep.issues})
+
+        # Legacy flat keys & alias positions fail or are ignored (no silent aliasing)
+        bad_pos = parse_map_dict(
+            {
+                "id": "bad-pos",
+                "title": "Bad Pos",
+                "layout": {"label_style": "halo", "bundle_labels": "auto"},
+                "families": {"f": {"label": "F", "relations": ["x:y"], "light": "#000", "dark": "#fff"}},
+                "zones": {"z": {"shape": "rect", "cells": [0, 0, 2, 2], "label": {"text": "Z", "pos": "TR"}}},
+                "nodes": {"a": {"at": [0, 0], "type": "resource", "badge": {"text": "B", "pos": "top"}, "info_pill": "i"}},
+                "edges": {},
+            },
+            self.tokens,
+        )
+        self.assertEqual(bad_pos.layout.label_style, "pill")
+        self.assertEqual(bad_pos.layout.bundle_labels, "false")
+        self.assertEqual(bad_pos.custom_families, {})
+        self.assertIsNone(bad_pos.stations["a"].indicator)
+        rep_pos = validate_map(bad_pos, self.tokens)
+        self.assertFalse(rep_pos.ok)
+        self.assertIn("semantic", {i.code for i in rep_pos.issues})
 
     def test_bridge_routes_theme_css_classes_ids_and_multi_svg_isolation(self) -> None:
         spec = parse_map_dict(
@@ -568,7 +627,7 @@ edges:
                 },
                 "nodes": {
                     "a": {"at": [0, 0], "type": "resource+", "class": ["featured-node"], "label": {"pos": "W"}},
-                    "b": {"at": [6, 4], "type": "profile", "label": {"style": "halo", "pos": "E"}},
+                    "b": {"at": [6, 4], "type": "profile", "label": {"style": "normal", "pos": "E"}},
                 },
                 "edges": {
                     "a->b": {"type": "prov:wasInformedBy", "route": ["3E", "..", "1E"], "class": "primary-link"},

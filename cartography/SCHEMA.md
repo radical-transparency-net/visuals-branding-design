@@ -21,7 +21,7 @@ layout:
   text_scale: 1.0                # independent scale factor for labels
   margin: 38px                   # scalar or { top, right, bottom, left } in px or dx
   label:
-    style: pill                  # pill (default) | normal (legacy alias: halo)
+    style: pill                  # pill (default) | normal
     rotate: true                 # true (default) | false — aligns labels with track angle
     bundle: false                # false (default) | auto
 
@@ -31,18 +31,10 @@ theme:
   families: {}                   # custom link families (mapping family_key -> { label?, types[], light, dark })
   css: ""                        # optional raw CSS rules (automatically scoped to #<svg-id>)
 
-anchors: {}                      # Optional named routing anchor points on the odd-r lattice
-bundles: {}                      # Optional overrides for named or auto bulk predicate bundles
 zones: {}                        # Optional L0 honeycomb/rectangular zones (mapping)
 nodes: {}                        # Required station mapping: station_id -> Station
 edges: {}                        # Required link mapping: "from->to" -> Edge | [Edge, ...]
 ```
-
-### Legacy Aliases (Supported on Parse)
-- `layout.label_style` and `layout.bundle_labels` are accepted as legacy flat aliases for `layout.label.style` and `layout.label.bundle`.
-- `halo` is accepted as a legacy alias for `normal`.
-- Top-level `families:` is accepted as a legacy alias for `theme.families`.
-- `families.<key>.relations` is accepted as a legacy alias for `theme.families.<key>.types`.
 
 ### Odd-R Pointy-Top Lattice (`at: [col, row]`)
 
@@ -69,9 +61,9 @@ Dimension fields (`layout.margin`, `zones.*.pad`, `zones.*.radius`, `zones.*.exp
 | `state` | enum | no | `"normal"` | Visual state: `normal`, `dimmed`, or `highlighted`. |
 | `id` | string | no | `null` | Optional DOM `id` attribute on the station `<g>` element. |
 | `class` | string \| string[] | no | `[]` | Optional custom CSS class(es) on the station `<g>` and its label group. |
-| `badge` | string \| object | no | `null` | Short text tag on the hex rim: scalar (`pos: NE`, auto-shifts to `N` when an `indicator` occupies `NE`) or `{ text, pos: N\|NE\|E\|SE\|S\|SW\|W\|NW }`. Legacy `corner`/`top` map to `NE`/`N`. |
-| `indicator` | string \| object \| `false` | no | auto (`?` when `missing`) | Compact circular status icon: string (`i`, `?`, `!`, `check`, `x`, `lock`, `clock`, or 1–2 char glyph), `{ icon, tone?, pos? }` (`pos`: `N\|NE\|E\|SE\|S\|SW\|W\|NW`, default `NE`), or `false` to hide default `?` on `missing` stations. Legacy alias: `info_pill`. |
-| `label` | string \| object | no | `""` | Shorthand string (defaults to `pos: N`) or `{ text, pos?, align?, style?, max_chars? }`. |
+| `badge` | string \| object | no | `null` | Short text tag on the hex rim: scalar (`pos: NE`, auto-shifts to `N` when an `indicator` occupies `NE`) or `{ text, pos: N\|NE\|E\|SE\|S\|SW\|W\|NW }`. |
+| `indicator` | string \| object \| `false` | no | auto (`?` when `missing`) | Compact circular status icon: string (`i`, `?`, `!`, `check`, `x`, `lock`, `clock`, or 1–2 char glyph), `{ icon, tone?, pos? }` (`pos`: `N\|NE\|E\|SE\|S\|SW\|W\|NW`, default `NE`), or `false` to hide default `?` on `missing` stations. |
+| `label` | string \| object | no | `""` | Shorthand string (defaults to `pos: N`) or `{ text, badge?, pos?, align?, style?, max_chars? }`. |
 
 **`badge` vs. `indicator`:**
 - **`badge`** renders a rectangular/rounded **text tag** (e.g., `"AGENT"`, `"STEP 1"`, `"P01"`).
@@ -79,12 +71,13 @@ Dimension fields (`layout.margin`, `zones.*.pad`, `zones.*.radius`, `zones.*.exp
 
 **Station `label` object options:**
 - `text`: label string (`\n` wraps multi-line).
+- `badge`: optional prefix badge string. With `style: normal`, glues as `"{badge} · {text}"`; with `style: pill`, renders a split capsule `[ badge | text ]`.
 - `pos`:
   - Compass string: `N | NE | E | SE | S | SW | W | NW`.
   - Direct offset from station center: `[x, y]` in `px` or `dx` (e.g., `[-30px, 24px]`).
   - Compass + nudge: `[compass, dx, dy]` (e.g., `[SW, -4px, 6px]`).
 - `align`: `left | center | right` (defaults automatically from `pos`).
-- `style`: `normal` (default for stations) or `pill` (framed capsule label). Legacy alias: `halo`.
+- `style`: `normal` (default for stations) or `pill` (framed capsule label).
 - `max_chars`: optional per-line truncation limit with `...`.
 
 ---
@@ -117,28 +110,27 @@ theme:
   families:
     prov_flow:
       label: "PROV Control Flow"
-      types: ["prov:wasInformedBy"]   # matches edge `type` values (legacy alias: `relations`)
+      types: ["prov:wasInformedBy"]   # matches edge `type` values
       light: "#a62c4b"
       dark: "#f07896"
 ```
 
-### 3.2 Edge `label`, `route` (Compass Steps, `..`, `@anchor`, `$`), `bundles`, and Lanes
+### 3.2 Edge `label`, `route` (Compass Steps, `..`, `$`), Corridor Bundles, and Lanes
 
 - **`id` & `class`**: optional DOM `id` and CSS class(es) applied to both the edge `<g>` and its label `<g>`.
-- **`label`**: omit for automatic default; `false` or `""` to suppress; string for text override; or `{ text?, seg?, at?, side?, offset?, rotate?, align?, style?, bundle?, count?, dx?, dy? }`:
+- **`label`**: omit for automatic default; `false` or `""` to suppress; string for text override; or `{ text?, badge?, seg?, at?, side?, offset?, rotate?, align?, style?, bundle?, count?, dx?, dy? }`:
+  - `badge`: optional prefix badge string (`"{badge} · {text}"` in `style: normal`; `[ badge | text ]` split capsule in `style: pill`).
   - `style`: `pill` (default via `layout.label.style`, framed capsule with chevron clearance underneath) or `normal` (two-pass haloed text).
   - `rotate`: boolean (defaults to `layout.label.rotate` = `true`, independent of `style`, aligning labels upright along the segment tangent).
   - `bundle`: `auto` (default when `layout.label.bundle: auto`), `false` (opt-out), or a named bundle ID (`"<group-id>"`).
   - `count`: integer override or `false` to omit the multiplicity count badge on a bundled pill.
 - **Route Elements (`route: [...]`)**:
   - **Compass steps**: e.g. `4NE`, `3NW`, `1S` stepping forward from `from`.
-  - **`..` (Gap/Bridge marker)**: splits route into prefix steps (resolved forward from `from`) and suffix steps (resolved backward from `to` as the final arrival steps into `to`, e.g., `[1N, .., 1N]` steps `1N` out of `from`, bridges across, and arrives `1N` into `to`). Shared prefix/suffix steps auto-bundle without explicit anchors.
-  - **`@<anchor_id>`**: optional named shared lattice junction declared under top-level `anchors.<id>` (`[col, row]`, `{ at: [col, row] }`, or `{ from: <station_id>, step/steps: [...] }`). Useful when multiple edges share an arbitrary multi-branch waypoint that is not directly derived from a simple compass prefix/suffix.
+  - **`..` (Gap/Bridge marker)**: splits route into prefix steps (resolved forward from `from`) and suffix steps (resolved backward from `to` as the final arrival steps into `to`, e.g., `[1N, .., 1N]` steps `1N` out of `from`, bridges across, and arrives `1N` into `to`). Shared prefix/suffix steps auto-bundle directly along the shared corridor.
   - **Absolute `[col, row]`** and **inline `$` span marker** (places `label.seg` on the span immediately following `$`).
-- **Bulk Corridor Bundling (`layout.label.bundle: auto` & `bundles:`)**:
-  - Merges ≥2 edges sharing a departing or arriving corridor (including shared `@anchor` or `..` junctions) with identical `(family, style, label, state)` into one bundled label centered across their parallel lanes.
-  - Bundled `pill` labels render with a split negative count chip (`[ label | N ]`); `normal` bundles render `label (N)`.
-  - Top-level `bundles.<id>` accepts `{ id?, class?, text?, at?, side?, offset?, rotate?, style?, count?, dx?, dy? }` to override any named or auto-generated bundle ID (e.g., `auto-depart-<src>-1`, `auto-arrive-<tgt>-1`).
+- **Bulk Corridor Bundling (`layout.label.bundle: auto`)**:
+  - Merges ≥2 edges sharing a departing or arriving corridor (including shared `..` junctions) with identical `(family, style, badge, label, state)` into one bundled label centered across their parallel lanes. Label overrides (`text`, `badge`, `at`, `side`, `offset`, `rotate`, `style`, `count`, `dx`, `dy`, `id`, `class`) come from the lead member edge (`members[0]`).
+  - Bundled `pill` labels render with a split negative count chip (`[ label | N ]` or `[ badge | label | N ]`); `normal` bundles render `label (N)`.
 - **Automatic Corridor Bundling & `lane: k/N` or `{ at-start, at-end }`**:
   - Opposite pairs (`A->B` and `B->A`) and shared collinear prefix/suffix corridors automatically receive non-crossing symmetric lanes.
   - For automatic fan-out / fan-in corridors, the unshared endpoint automatically centers (`lane_end = 0` for fan-out, `lane = 0` for fan-in) so tracks step out cleanly into station centers.
@@ -172,7 +164,7 @@ Looking along the edge's direction of travel (`from → to`), slots order from *
 | `shade` | integer | `0` | Cumulative opacity tier `0`, `1`, or `2`. |
 | `family` | string | `null` | Optional semantic link family tint (`tokens.json` or `theme.families`). |
 | `state` | enum | `"normal"` | Visual state: `normal`, `dimmed`, or `highlighted`. |
-| `label` | string \| object | `""` | String or `{ text, badge?, style?: text \| split_pill, edge?, side?, pos?, at?, offset?, rotate?, align? }`. For `rect` zones, `pos` uses `N \| NE \| E \| SE \| S \| SW \| W \| NW` (legacy `TL \| TR \| BL \| BR` accepted). On `hex`/`hex_hull` edges, labels rotate upright along the edge tangent by default (`rotate: true`). |
+| `label` | string \| object | `""` | String or `{ text, badge?, style?: normal \| pill, edge?, side?, pos?, at?, offset?, rotate?, align? }`. With `badge` + `style: normal`, glues as `"{badge} · {text}"`; with `style: pill`, renders a split capsule `[ badge | text ]`. For `rect` zones, `pos` uses `N \| NE \| E \| SE \| S \| SW \| W \| NW`. On `hex`/`hex_hull` edges, labels rotate upright along the edge tangent by default (`rotate: true`). |
 
 ---
 

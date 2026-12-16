@@ -1,7 +1,6 @@
 import {
   COMPASS_VECS,
   type BundleLabelLayout,
-  type BundleOverride,
   type ComputedLayout,
   type LengthValue,
   type Point,
@@ -62,7 +61,13 @@ export interface BundleLabelGhost {
 }
 
 export interface BundleLabelDragResult {
-  override: Partial<Omit<BundleOverride, "id">>;
+  patch: {
+    labelAt: number;
+    labelSide: string;
+    labelOffset: string;
+    labelDx: number;
+    labelDy: number;
+  };
   activeGhostKey: string;
   anchorPt: Point;
   labelPt: Point;
@@ -438,12 +443,12 @@ export function resolveBundleLabelDrag(
   }
 
   return {
-    override: {
-      at,
-      side,
-      offset: offsetStr,
-      dx: 0,
-      dy: 0,
+    patch: {
+      labelAt: at,
+      labelSide: side,
+      labelOffset: offsetStr,
+      labelDx: 0,
+      labelDy: 0,
     },
     activeGhostKey,
     anchorPt: [anchorX, anchorY],

@@ -143,13 +143,17 @@ export function renderThemeCss(
     `${p}.pill-bg { fill: ${surf.pillBg}; stroke-width: ${fmt(surf.pillBorderWidth)}; stroke-linejoin: round; }`,
     `${p}.pill-border { fill: none; stroke-width: ${fmt(surf.pillBorderWidth)}; stroke-linejoin: round; }`,
     `${p}.pill-label-text { font-family: ${monoFont}; font-size: ${pillFs}px; font-weight: 700; }`,
+    `${p}.pill-badge-text { font-family: ${sansFont}; font-size: ${pillFs}px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
     `${p}.pill-count-text { font-family: ${sansFont}; font-size: ${pillFs}px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
     `${p}.station-pill-rect { fill: ${surf.pillBg}; stroke: ${surf.ink}; stroke-width: 1.25; stroke-linejoin: round; }`,
-    `${p}.zone-split-bg { fill: ${surf.pillBg}; }`,
-    `${p}.zone-split-badge-bg { fill: ${surf.ink}; }`,
-    `${p}.zone-split-border { fill: none; stroke: ${surf.ink}; stroke-width: 1.25; }`,
-    `${p}.zone-split-badge-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 700; letter-spacing: 0.04em; fill: ${surf.nodeFill}; text-anchor: middle; }`,
-    `${p}.zone-split-label-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 600; fill: ${surf.ink}; text-anchor: middle; }`,
+    `${p}.station-pill-border { fill: none; stroke: ${surf.ink}; stroke-width: 1.25; stroke-linejoin: round; }`,
+    `${p}.station-pill-badge-bg { fill: ${surf.ink}; }`,
+    `${p}.station-pill-badge-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 700; letter-spacing: 0.04em; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.zone-pill-bg { fill: ${surf.pillBg}; }`,
+    `${p}.zone-pill-badge-bg { fill: ${surf.ink}; }`,
+    `${p}.zone-pill-border { fill: none; stroke: ${surf.ink}; stroke-width: 1.25; }`,
+    `${p}.zone-pill-badge-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 700; letter-spacing: 0.04em; fill: ${surf.nodeFill}; text-anchor: middle; }`,
+    `${p}.zone-pill-label-text { font-family: ${sansFont}; font-size: ${splitFs}px; font-weight: 600; fill: ${surf.ink}; text-anchor: middle; }`,
     `${p}.node-badge-bg { fill: ${surf.ink}; }`,
     `${p}.node-badge-text { font-family: ${monoFont}; font-size: 9px; font-weight: 700; fill: ${surf.nodeFill}; text-anchor: middle; }`,
     `${p}.legend-title { font-family: ${sansFont}; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; fill: ${surf.ink}; }`,
@@ -166,12 +170,13 @@ export function renderThemeCss(
       `${fc} .thread-dock { fill: ${fHex}; }`,
       `${fc} .pill-bg, ${fc} .pill-border { stroke: ${fHex}; }`,
       `${fc} .pill-label-text { fill: ${fHex}; }`,
+      `${fc} .pill-badge-cap { fill: ${fHex}; }`,
       `${fc} .pill-count-cap { fill: ${fHex}; }`,
       `${fc} .rel-label { fill: ${fHex}; }`,
       `${fc} .zone-box-tinted { fill: ${fHex}; stroke: ${fHex}; }`,
-      `${fc} .zone-split-badge-bg { fill: ${fHex}; }`,
-      `${fc} .zone-split-border { stroke: ${fHex}; }`,
-      `${fc} .zone-split-label-text { fill: ${fHex}; }`,
+      `${fc} .zone-pill-badge-bg { fill: ${fHex}; }`,
+      `${fc} .zone-pill-border { stroke: ${fHex}; }`,
+      `${fc} .zone-pill-label-text { fill: ${fHex}; }`,
     );
   }
 
@@ -419,24 +424,47 @@ function renderEdgePill(
     Math.abs(lbl.angleDeg) > 0.5 ? `<g transform="rotate(${fmt(lbl.angleDeg)}, ${fmt(cx)}, ${fmt(cy)})">` : "";
   const rotClose = rotOpen ? "</g>" : "";
 
-  if (lbl.countText != null && (lbl.countCapW ?? 0) > 0.0) {
-    const capW = lbl.countCapW!;
-    const textW = rw - capW;
-    const textCx = rx + 0.5 * textW;
-    const capX = rx + textW;
-    const capCx = capX + 0.5 * capW;
-    const clipId = `bundle-count-clip-${rootId}-${pillIdx}`;
-    const textSvg = renderMultilines(lbl.text, textCx, cy, "pill-label-text", "middle", "", "", lbl.lineHeight);
-    return (
-      `<g class="${escapeXml(clsStr)}"${extraAttrs}${opAttr}>${rotOpen}` +
-      `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}"/></clipPath>` +
-      `<rect class="pill-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}" stroke="none"/>` +
-      `<g clip-path="url(#${clipId})"><rect class="pill-count-cap" x="${fmt(capX)}" y="${fmt(ry)}" width="${fmt(capW)}" height="${fmt(rh)}"/></g>` +
-      `<rect class="pill-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}" stroke-width="${fmt(borderW)}"${dashAttr}/>` +
-      textSvg +
-      `<text class="pill-count-text" x="${fmt(capCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(lbl.countText)}</text>` +
-      `${rotClose}</g>`
+  if (lbl.splitBadgeW > 0.0 || (lbl.countText != null && (lbl.countCapW ?? 0) > 0.0)) {
+    const bw = lbl.splitBadgeW;
+    const capW = lbl.countCapW ?? 0.0;
+    const bodyW = rw - bw - capW;
+    const bodyCx = rx + bw + 0.5 * bodyW;
+    const clipId = `pill-clip-${rootId}-${pillIdx}`;
+    const parts: string[] = [
+      `<g class="${escapeXml(clsStr)}"${extraAttrs}${opAttr}>${rotOpen}`,
+      `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}"/></clipPath>`,
+      `<rect class="pill-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}" stroke="none"/>`,
+    ];
+    if (bw > 0.0 && lbl.badgeText) {
+      parts.push(
+        `<g clip-path="url(#${clipId})"><rect class="pill-badge-cap" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(rh)}"/></g>`,
+      );
+    }
+    if (capW > 0.0 && lbl.countText != null) {
+      const capX = rx + rw - capW;
+      parts.push(
+        `<g clip-path="url(#${clipId})"><rect class="pill-count-cap" x="${fmt(capX)}" y="${fmt(ry)}" width="${fmt(capW)}" height="${fmt(rh)}"/></g>`,
+      );
+    }
+    parts.push(
+      `<rect class="pill-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="${fmt(0.5 * rh)}" stroke-width="${fmt(borderW)}"${dashAttr}/>`,
     );
+    if (bw > 0.0 && lbl.badgeText) {
+      parts.push(
+        `<text class="pill-badge-text" x="${fmt(rx + 0.5 * bw)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(lbl.badgeText)}</text>`,
+      );
+    }
+    if (lbl.text) {
+      parts.push(renderMultilines(lbl.text, bodyCx, cy, "pill-label-text", "middle", "", "", lbl.lineHeight));
+    }
+    if (capW > 0.0 && lbl.countText != null) {
+      const capCx = rx + rw - 0.5 * capW;
+      parts.push(
+        `<text class="pill-count-text" x="${fmt(capCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(lbl.countText)}</text>`,
+      );
+    }
+    parts.push(`${rotClose}</g>`);
+    return parts.join("");
   }
 
   const padX = 7.0 * textScale;
@@ -495,7 +523,7 @@ function renderZonesLayer(
         `<rect class="${cls}" x="${fmt(zx)}" y="${fmt(zy)}" width="${fmt(zw)}" height="${fmt(zh)}" rx="14"/>`,
       );
     }
-    if (zl.label !== null && zl.label.style !== "split_pill") {
+    if (zl.label !== null && zl.label.style !== "pill") {
       inner.push(
         renderMultilines(
           zl.label.text,
@@ -828,8 +856,8 @@ function renderLabelsLayer(
   }
 
   const nodeLabels: string[] = [];
-  for (const sl of Object.values(layout.stations)) {
-    if (sl.label === null) continue;
+  Object.values(layout.stations).forEach((sl, sIdx) => {
+    if (sl.label === null) return;
     const st = sl.station;
     const dimmed = st.state === "dimmed" || (focusSets.active && !focusSets.stations.has(st.id));
     let lblOp = 1.0;
@@ -841,12 +869,32 @@ function renderLabelsLayer(
       const [rx, ry, rw, rh] = sl.label.pillRect;
       const opAttr = lblOp < 0.999 ? ` opacity="${fmt(lblOp)}"` : "";
       const clsStr = joinClasses(["station-label-pill", `state-${st.state}`], st.cssClasses);
-      nodeLabels.push(
-        `<g class="${escapeXml(clsStr)}" data-station-id="${escapeXml(st.id)}"${opAttr}>` +
-          `<rect class="station-pill-rect" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
-          renderMultilines(sl.label.text, sl.label.x, sl.label.y, "uri-label", sl.label.anchor, "", "", sl.label.lineHeight) +
-          "</g>",
-      );
+      if (sl.label.badgeText && sl.label.splitBadgeW > 0.0) {
+        const bw = sl.label.splitBadgeW;
+        const clipId = `station-pill-clip-${rootId}-${sIdx}`;
+        const badgeCx = rx + 0.5 * bw;
+        const textCx = rx + bw + 0.5 * (rw - bw);
+        const cy = ry + 0.5 * rh;
+        const bodySvg = sl.label.text
+          ? renderMultilines(sl.label.text, textCx, cy, "uri-label", "middle", "", "", sl.label.lineHeight)
+          : "";
+        nodeLabels.push(
+          `<g class="${escapeXml(clsStr)}" data-station-id="${escapeXml(st.id)}"${opAttr}>` +
+            `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/></clipPath>` +
+            `<rect class="station-pill-rect" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5" stroke="none"/>` +
+            `<g clip-path="url(#${clipId})"><rect class="station-pill-badge-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(rh)}"/></g>` +
+            `<rect class="station-pill-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+            `<text class="station-pill-badge-text" x="${fmt(badgeCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(sl.label.badgeText)}</text>` +
+            `${bodySvg}</g>`,
+        );
+      } else {
+        nodeLabels.push(
+          `<g class="${escapeXml(clsStr)}" data-station-id="${escapeXml(st.id)}"${opAttr}>` +
+            `<rect class="station-pill-rect" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+            renderMultilines(sl.label.text, sl.label.x, sl.label.y, "uri-label", sl.label.anchor, "", "", sl.label.lineHeight) +
+            "</g>",
+        );
+      }
     } else {
       const clsStr = joinClasses(["station-label-group", `state-${st.state}`], st.cssClasses);
       nodeLabels.push(
@@ -866,46 +914,57 @@ function renderLabelsLayer(
           "</g>",
       );
     }
-  }
+  });
 
-  const zoneSplitLabels: string[] = [];
+  const zonePillLabels: string[] = [];
   layout.zones.forEach((zl, idx) => {
-    if (zl.label === null || zl.label.style !== "split_pill" || zl.label.pillRect === null) return;
+    if (zl.label === null || zl.label.style !== "pill" || zl.label.pillRect === null) return;
     const zid = String(zl.spec.id ?? `z${idx}`);
     const zfam = zl.spec.family != null ? String(zl.spec.family) : null;
     const zstate = String(zl.spec.state ?? "normal");
     const dimmed = zstate === "dimmed" || (focusSets.active && !focusSets.zones.has(zid));
     const opAttr = dimmed ? ` opacity="${fmt(surf.dimmedOpacity)}"` : "";
-    const baseCls = ["zone-split-pill", `state-${zstate}`];
+    const baseCls = ["zone-pill", `state-${zstate}`];
     if (zfam && zfam in tokens.families) baseCls.push(`family-${zfam}`);
     const clsStr = joinClasses(baseCls, zl.cssClasses);
 
     const [rx, ry, rw, rh] = zl.label.pillRect;
     const bw = zl.label.splitBadgeW;
-    const clipId = `zone-split-clip-${rootId}-${idx}`;
-    const badgeCx = rx + 0.5 * bw;
-    const textCx = rx + bw + 0.5 * (rw - bw);
     const cy = ry + 0.5 * rh;
     const rotOpen =
       Math.abs(zl.label.angleDeg) > 0.5
         ? `<g transform="rotate(${fmt(zl.label.angleDeg)}, ${fmt(zl.label.x)}, ${fmt(zl.label.y)})">`
         : "";
     const rotClose = rotOpen ? "</g>" : "";
-    zoneSplitLabels.push(
-      `<g class="${escapeXml(clsStr)}" data-zone-id="${escapeXml(zid)}"${opAttr}>${rotOpen}` +
-        `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/></clipPath>` +
-        `<rect class="zone-split-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
-        `<g clip-path="url(#${clipId})"><rect class="zone-split-badge-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(rh)}"/></g>` +
-        `<rect class="zone-split-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
-        `<text class="zone-split-badge-text" x="${fmt(badgeCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.badgeText ?? "")}</text>` +
-        (zl.label.text
-          ? `<text class="zone-split-label-text" x="${fmt(textCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.text)}</text>`
-          : "") +
-        `${rotClose}</g>`,
-    );
+    if (zl.label.badgeText && bw > 0.0) {
+      const clipId = `zone-pill-clip-${rootId}-${idx}`;
+      const badgeCx = rx + 0.5 * bw;
+      const textCx = rx + bw + 0.5 * (rw - bw);
+      zonePillLabels.push(
+        `<g class="${escapeXml(clsStr)}" data-zone-id="${escapeXml(zid)}"${opAttr}>${rotOpen}` +
+          `<clipPath id="${clipId}"><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/></clipPath>` +
+          `<rect class="zone-pill-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+          `<g clip-path="url(#${clipId})"><rect class="zone-pill-badge-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(bw)}" height="${fmt(rh)}"/></g>` +
+          `<rect class="zone-pill-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+          `<text class="zone-pill-badge-text" x="${fmt(badgeCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.badgeText)}</text>` +
+          (zl.label.text
+            ? `<text class="zone-pill-label-text" x="${fmt(textCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.text)}</text>`
+            : "") +
+          `${rotClose}</g>`,
+      );
+    } else {
+      const textCx = rx + 0.5 * rw;
+      zonePillLabels.push(
+        `<g class="${escapeXml(clsStr)}" data-zone-id="${escapeXml(zid)}"${opAttr}>${rotOpen}` +
+          `<rect class="zone-pill-bg" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+          `<rect class="zone-pill-border" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="5"/>` +
+          `<text class="zone-pill-label-text" x="${fmt(textCx)}" y="${fmt(cy)}" dominant-baseline="central">${escapeXml(zl.label.text)}</text>` +
+          `${rotClose}</g>`,
+      );
+    }
   });
 
-  return edgeLabels.join("") + bundleLabelsSvg.join("") + nodeLabels.join("") + zoneSplitLabels.join("");
+  return edgeLabels.join("") + bundleLabelsSvg.join("") + nodeLabels.join("") + zonePillLabels.join("");
 }
 
 export function renderMapSvg(spec: MapSpec, options: RenderOptions = {}): string {

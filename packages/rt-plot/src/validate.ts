@@ -17,7 +17,6 @@ export const VALID_COMPASS_POS = new Set(["N", "NE", "E", "SE", "S", "SW", "W", 
 export const VALID_BADGE_POS = VALID_COMPASS_POS;
 export const VALID_LABEL_STYLES = new Set(["normal", "pill"]);
 export const VALID_INDICATOR_TONES = new Set(["muted", "ink", "ok", "warn", "danger"]);
-export const VALID_INFO_PILL_TONES = VALID_INDICATOR_TONES;
 
 export function validateMap(
   spec: MapSpec,
@@ -154,6 +153,22 @@ export function validateMap(
 
   const maxShade = effTokens.surfaces.light!.zoneOpacities.length - 1;
   for (const zn of spec.zones) {
+    const zLstyle = String(zn.raw.label_style ?? "normal").trim().toLowerCase();
+    if (!VALID_LABEL_STYLES.has(zLstyle)) {
+      issues.push({
+        severity: "error",
+        code: "semantic",
+        message: `Zone ${JSON.stringify(zn.id)} has invalid label.style ${JSON.stringify(zLstyle)}.`,
+      });
+    }
+    const zLpos = zn.raw.label_pos;
+    if (zLpos != null && !VALID_COMPASS_POS.has(String(zLpos).toUpperCase())) {
+      issues.push({
+        severity: "error",
+        code: "semantic",
+        message: `Zone ${JSON.stringify(zn.id)} has invalid label.pos ${JSON.stringify(zLpos)}.`,
+      });
+    }
     if ("shade" in zn.raw && zn.raw.shade !== undefined) {
       const rawShade = zn.raw.shade;
       if (typeof rawShade !== "number" || !Number.isInteger(rawShade) || rawShade < 0 || rawShade > maxShade) {
@@ -266,7 +281,7 @@ export function validateMap(
     labelEntries.push(["bundle", bl.id, bl.label, owned]);
   }
   for (const zl of layout.zones) {
-    if (zl.label !== null && zl.label.style === "split_pill") {
+    if (zl.label !== null && zl.label.style === "pill") {
       labelEntries.push(["zone", String(zl.spec.id ?? ""), zl.label, new Set<number>()]);
     }
   }

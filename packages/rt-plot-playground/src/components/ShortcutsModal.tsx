@@ -61,7 +61,6 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
             <div className="shortcut-row"><span>Select / Drag</span><span className="kbd">V</span></div>
             <div className="shortcut-row"><span>Add Station</span><span className="kbd">N</span></div>
             <div className="shortcut-row"><span>Add Edge</span><span className="kbd">E</span></div>
-            <div className="shortcut-row"><span>Add @Anchor</span><span className="kbd">A</span></div>
             <div className="shortcut-row"><span>Draw Zone</span><span className="kbd">Z</span></div>
             <div className="shortcut-row"><span>Focus Preview</span><span className="kbd">F</span></div>
             <div className="shortcut-row"><span>Clear Selection / Focus</span><span className="kbd">Esc</span></div>
@@ -74,7 +73,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
             <div className="shortcut-row"><span>Toggle Code Pane</span><span className="kbd">Ctrl+B</span></div>
             <div className="shortcut-row"><span>Toggle Inspector</span><span className="kbd">Ctrl+I</span></div>
             <div className="shortcut-row"><span>Zoom In / Out / Fit</span><span className="kbd">+ / - / 0</span></div>
-            <div className="shortcut-row"><span>Nudge Station / Anchor / Zone</span><span className="kbd">Arrow Keys</span></div>
+            <div className="shortcut-row"><span>Nudge Station / Zone</span><span className="kbd">Arrow Keys</span></div>
             <div className="shortcut-row"><span>Edit Label Inline</span><span className="kbd">Double-click / F2</span></div>
             <div className="shortcut-row"><span>Zone Label Offset / At</span><span className="kbd">Arrows (Shift ±8px)</span></div>
             <div className="shortcut-row"><span>Zone Label Edge / Side</span><span className="kbd">[ ] / S</span></div>

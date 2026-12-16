@@ -57,7 +57,7 @@ export function defaultZoneLabelOffsetPx(
 ): number {
   if (shape === "rect") return 12.0 * textScale;
   if (side === "outside") {
-    return (zStyle === "split_pill" ? 14.0 : 11.0) * textScale;
+    return (zStyle === "pill" ? 14.0 : 11.0) * textScale;
   }
   return 13.0 * textScale;
 }
@@ -96,7 +96,7 @@ function rectAnchorForPos(
 }
 
 export function computeZoneLabelGhosts(zl: ZoneLayout, textScale = 1.0): ZoneLabelGhost[] {
-  const zStyle = String(zl.spec.label_style ?? (zl.spec.label_badge ? "split_pill" : "text"));
+  const zStyle = String(zl.spec.label_style ?? "normal");
   const ghosts: ZoneLabelGhost[] = [];
 
   if (zl.shape === "poly" && zl.edgeMap) {
@@ -175,7 +175,7 @@ export function resolveZoneLabelDrag(
   zl: ZoneLayout,
   textScale = 1.0,
 ): ZoneLabelDragResult | null {
-  const zStyle = String(zl.spec.label_style ?? (zl.spec.label_badge ? "split_pill" : "text"));
+  const zStyle = String(zl.spec.label_style ?? "normal");
 
   if (zl.shape === "poly" && zl.edgeMap) {
     let bestEdge: string | null = null;

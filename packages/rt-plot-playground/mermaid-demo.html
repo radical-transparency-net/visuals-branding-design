@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>rt-plot Mermaid Plugin &amp; CSS Override Demo</title>
+    <link rel="icon" type="image/svg+xml" href="../../logo/favicon.svg" />
+    <style>
+      :root {
+        --bg: #f8f9ff;
+        --surface: #ffffff;
+        --ink: #0b1c30;
+        --muted: #45464d;
+        --border: #d3e4fe;
+        --accent: #0051d5;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 2rem;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+        line-height: 1.55;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; }
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 1rem;
+        margin-bottom: 1.5rem;
+      }
+      nav {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        font-size: 0.86rem;
+        margin-bottom: 0.5rem;
+      }
+      nav a { color: var(--accent); text-decoration: none; font-weight: 600; }
+      h1 { margin: 0 0 0.35rem 0; font-size: 1.5rem; }
+      .sub { margin: 0; color: var(--muted); font-size: 0.92rem; }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1.25rem;
+      }
+      .card.dark-card {
+        background: #0b1c30;
+        color: #f8f9ff;
+        border-color: #203754;
+      }
+      .card h2 { margin: 0 0 0.35rem 0; font-size: 1.08rem; }
+      .card p { margin: 0 0 0.9rem 0; font-size: 0.88rem; color: var(--muted); }
+      .card.dark-card p { color: #b6c8e0; }
+      .diagram-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+      }
+      @media (max-width: 900px) {
+        .diagram-grid { grid-template-columns: 1fr; }
+      }
+      .mermaid-target {
+        overflow-x: auto;
+        border-radius: 8px;
+      }
+      pre {
+        margin: 0;
+        padding: 0.85rem;
+        border-radius: 8px;
+        background: #f1f5fe;
+        color: #0b1c30;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.76rem;
+        overflow-x: auto;
+      }
+      .dark-card pre {
+        background: #071321;
+        color: #dce8f8;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <nav>
+          <a href="../../index.html">&larr; Visuals Index</a>
+          <a href="../preview.html">Cartography Preview</a>
+          <a href="index.html">Interactive Playground</a>
+          <a href="../CSS.md">SVG CSS Reference</a>
+        </nav>
+        <h1><code>@radical-transparency/rt-plot/mermaid</code> — Multi-Diagram &amp; CSS Override Demo</h1>
+        <p class="sub">
+          Three concurrent <code>rt-linkmap</code> Mermaid blocks rendered inline on the same HTML page with isolated
+          <code>#&lt;svg-id&gt;</code> styles, suffixed <code>&lt;defs&gt;</code> masks, and custom <code>theme.css</code> / <code>class</code> overrides.
+        </p>
+      </header>
+
+      <div id="demo-grid" class="grid"></div>
+    </div>
+    <script type="module" src="/src/mermaidDemoMain.ts"></script>
+  </body>
+</html>

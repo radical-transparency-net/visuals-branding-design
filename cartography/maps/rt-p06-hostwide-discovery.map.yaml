@@ -2,6 +2,9 @@ schema: rt-linkmap/v1
 id: rt-p06-hostwide-discovery
 title: "RT-P06: Host-wide Discovery"
 
+layout:
+  spacing: 1.15
+
 nodes:
   any_res:
     at: [0, 0]
@@ -24,7 +27,7 @@ nodes:
   sm3:
     at: [7, 4]
     type: sitemap
-    label: { text: "</**/some-sitemap.xml>", pos: E }
+    label: { text: "</**/some-sitemap.xml>", pos: NE }
   res1:
     at: [2, 6]
     type: resource
@@ -61,7 +64,7 @@ edges:
   robots_txt->sm1:
     type: robots/sitemap
     route: [1W, $]
-    label: { side: left, offset: 13px }
+    label: { side: left, offset: 13px, at: 0.42 }
   robots_txt->sm2: robots
   robots_txt->sm3:
     type: robots

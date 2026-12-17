@@ -12,12 +12,13 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]*$"
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$"
     },
     "title": {
       "type": "string",
       "minLength": 1
     },
+    "class": { "$ref": "#/$defs/cssClass" },
     "layout": {
       "type": "object",
       "additionalProperties": false,
@@ -38,7 +39,30 @@
               }
             }
           ]
+        },
+        "label": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "style": { "$ref": "#/$defs/labelStyle" },
+            "rotate": { "type": "boolean" },
+            "bundle": {
+              "oneOf": [
+                { "type": "boolean" },
+                { "type": "string", "enum": ["auto", "false"] }
+              ]
+            }
+          }
         }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "class": { "$ref": "#/$defs/cssClass" },
+        "css": { "type": "string" },
+        "families": { "$ref": "#/$defs/familyMap" }
       }
     },
     "zones": {
@@ -71,6 +95,37 @@
     }
   },
   "$defs": {
+    "htmlId": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_.:-]*$"
+    },
+    "cssClass": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      ]
+    },
+    "labelStyle": {
+      "type": "string",
+      "enum": ["normal", "pill"]
+    },
+    "familyMap": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["light", "dark"],
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string" },
+          "types": { "type": "array", "items": { "type": "string" } },
+          "light": { "type": "string" },
+          "dark": { "type": "string" }
+        }
+      }
+    },
     "coord": {
       "type": "array",
       "prefixItems": [{ "type": "number" }, { "type": "number" }],
@@ -91,6 +146,14 @@
       "type": "string",
       "enum": ["left", "center", "right"]
     },
+    "visualState": {
+      "type": "string",
+      "enum": ["normal", "dimmed", "highlighted"]
+    },
+    "compassStep": {
+      "type": "string",
+      "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)?(NE|SE|NW|SW|N|S|E|W)$"
+    },
     "laneSlot": {
       "description": "1-based slot 'k/N' or numeric lane offset; ordered 1/N (left of travel / clockwise on departing hex rim) to N/N (right of travel).",
       "oneOf": [
@@ -98,21 +161,55 @@
         { "type": "string", "pattern": "^\\d+/\\d+$" }
       ]
     },
+    "indicatorSpec": {
+      "description": "Compact circular status icon indicator (`i`, `?`, `!`, `check`, `x`, `lock`, `clock`, or custom 1-2 char glyph), `{ icon, tone?, pos? }`, or `false` to hide the default `?` on `style: missing`.",
+      "oneOf": [
+        { "type": "boolean", "const": false },
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["icon"],
+          "additionalProperties": false,
+          "properties": {
+            "icon": { "type": "string", "minLength": 1 },
+            "tone": { "type": "string", "minLength": 1 },
+            "pos": { "$ref": "#/$defs/compass" }
+          }
+        }
+      ]
+    },
     "node": {
       "type": "object",
       "required": ["at", "type"],
       "additionalProperties": false,
       "properties": {
+        "id": { "$ref": "#/$defs/htmlId" },
+        "class": { "$ref": "#/$defs/cssClass" },
         "at": { "$ref": "#/$defs/coord" },
         "type": {
           "type": "string",
-          "pattern": "^(resource|concept|representation|pid|profile|metadata|linkset|api|subset|catalog|sitemap|robots|version)[+-]?$"
+          "pattern": "^[a-z][a-z0-9_-]*[+-?]?$"
         },
         "style": {
           "type": "string",
-          "enum": ["normal", "hub", "deprecated"]
+          "enum": ["normal", "hub", "deprecated", "missing"]
         },
-        "badge": { "type": ["string", "integer"] },
+        "state": { "$ref": "#/$defs/visualState" },
+        "badge": {
+          "oneOf": [
+            { "type": ["string", "integer"] },
+            {
+              "type": "object",
+              "required": ["text"],
+              "additionalProperties": false,
+              "properties": {
+                "text": { "type": ["string", "integer"] },
+                "pos": { "$ref": "#/$defs/compass" }
+              }
+            }
+          ]
+        },
+        "indicator": { "$ref": "#/$defs/indicatorSpec" },
         "label": {
           "oneOf": [
             { "type": "string" },
@@ -122,6 +219,7 @@
               "additionalProperties": false,
               "properties": {
                 "text": { "type": "string" },
+                "badge": { "type": "string" },
                 "pos": {
                   "oneOf": [
                     { "$ref": "#/$defs/compass" },
@@ -143,7 +241,9 @@
                     }
                   ]
                 },
-                "align": { "$ref": "#/$defs/align" }
+                "align": { "$ref": "#/$defs/align" },
+                "style": { "$ref": "#/$defs/labelStyle" },
+                "max_chars": { "type": "integer", "minimum": 4 }
               }
             }
           ]
@@ -155,26 +255,16 @@
       "required": ["type"],
       "additionalProperties": false,
       "properties": {
+        "id": { "$ref": "#/$defs/htmlId" },
+        "class": { "$ref": "#/$defs/cssClass" },
         "type": { "type": "string", "minLength": 1 },
         "params": { "type": "string" },
-        "family": {
-          "type": "string",
-          "enum": [
-            "conformity",
-            "conneg",
-            "identity",
-            "description",
-            "structure",
-            "lifecycle",
-            "discovery",
-            "transport",
-            "deprecated"
-          ]
-        },
+        "family": { "type": "string", "minLength": 1 },
         "style": {
           "type": "string",
           "enum": ["declared", "inferred", "transport", "deprecated"]
         },
+        "state": { "$ref": "#/$defs/visualState" },
         "label": {
           "oneOf": [
             { "type": "boolean", "const": false },
@@ -189,6 +279,7 @@
                     { "type": "boolean", "const": false }
                   ]
                 },
+                "badge": { "type": "string" },
                 "seg": { "type": "integer", "minimum": 0 },
                 "at": { "type": "number", "minimum": 0, "maximum": 1 },
                 "side": {
@@ -199,7 +290,20 @@
                 "rotate": { "type": "boolean" },
                 "align": { "$ref": "#/$defs/align" },
                 "dx": { "type": "number" },
-                "dy": { "type": "number" }
+                "dy": { "type": "number" },
+                "style": { "$ref": "#/$defs/labelStyle" },
+                "bundle": {
+                  "oneOf": [
+                    { "type": "boolean", "const": false },
+                    { "type": "string", "minLength": 1 }
+                  ]
+                },
+                "count": {
+                  "oneOf": [
+                    { "type": "boolean", "const": false },
+                    { "type": "integer", "minimum": 1 }
+                  ]
+                }
               }
             }
           ]
@@ -209,10 +313,8 @@
           "items": {
             "oneOf": [
               { "type": "string", "const": "$" },
-              {
-                "type": "string",
-                "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)?(NE|SE|NW|SW|N|S|E|W)$"
-              },
+              { "type": "string", "const": ".." },
+              { "$ref": "#/$defs/compassStep" },
               { "$ref": "#/$defs/coord" }
             ]
           }
@@ -248,6 +350,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "id": { "$ref": "#/$defs/htmlId" },
+        "class": { "$ref": "#/$defs/cssClass" },
         "shape": {
           "type": "string",
           "enum": ["hex", "hex_hull", "rect"]
@@ -276,6 +380,8 @@
           }
         },
         "shade": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "family": { "type": "string", "minLength": 1 },
+        "state": { "$ref": "#/$defs/visualState" },
         "label": {
           "oneOf": [
             { "type": "string" },
@@ -285,6 +391,8 @@
               "additionalProperties": false,
               "properties": {
                 "text": { "type": "string" },
+                "badge": { "type": "string" },
+                "style": { "$ref": "#/$defs/labelStyle" },
                 "edge": {
                   "type": "string",
                   "enum": ["E", "SE", "SW", "W", "NW", "NE"]
@@ -293,8 +401,10 @@
                   "type": "string",
                   "enum": ["inside", "outside"]
                 },
+                "pos": { "$ref": "#/$defs/compass" },
                 "at": { "type": "number", "minimum": 0, "maximum": 1 },
                 "offset": { "$ref": "#/$defs/length" },
+                "rotate": { "type": "boolean" },
                 "align": { "$ref": "#/$defs/align" }
               }
             }

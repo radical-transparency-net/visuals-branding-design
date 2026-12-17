@@ -31,11 +31,11 @@ edges:
       label: { side: top, offset: 13px }
     - type: rel/alternate
       route: [2NE, $]
-      label: { text: "rel=alternate; ...", side: top }
+      label: { text: "rel=alternate; ...", side: top, offset: 11px }
   variant1->concept:
     type: rel/self
     route: [$, 4W]
-    label: { side: bottom }
+    label: { side: bottom, offset: 11px }
   concept->variant2:
     type: rel/alternate
     label: false

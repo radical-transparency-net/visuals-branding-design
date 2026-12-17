@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
-from rt_plot.icons import ICONS, export_icons_json
+from rt_plot.icons import ICONS, export_icons_json, extend_icons
 from rt_plot.layout import ComputedLayout, compute_layout
-from rt_plot.model import LayoutConfig, MapSpec, Station, Thread, Zone, load_map
+from rt_plot.model import (
+    Indicator,
+    LayoutConfig,
+    MapSpec,
+    Station,
+    Thread,
+    Zone,
+    effective_tokens,
+    load_map,
+    parse_map_dict,
+)
 from rt_plot.render_legend import render_legend_svg
 from rt_plot.render_svg import rasterize_png, render_map_svg
+from rt_plot.serialize import map_spec_to_dict, serialize_map_yaml
 from rt_plot.tokens import (
     GridSpec,
     LineStyle,
@@ -16,6 +27,7 @@ from rt_plot.tokens import (
     SurfacePalette,
     Tokens,
     load_tokens,
+    merge_tokens,
 )
 from rt_plot.validate import ValidationIssue, ValidationReport, validate_map
 
@@ -23,6 +35,7 @@ __all__ = [
     "ComputedLayout",
     "GridSpec",
     "ICONS",
+    "Indicator",
     "LayoutConfig",
     "LineStyle",
     "LinkFamily",
@@ -37,11 +50,17 @@ __all__ = [
     "ValidationReport",
     "Zone",
     "compute_layout",
+    "effective_tokens",
     "export_icons_json",
+    "extend_icons",
     "load_map",
     "load_tokens",
+    "map_spec_to_dict",
+    "merge_tokens",
+    "parse_map_dict",
     "rasterize_png",
     "render_legend_svg",
     "render_map_svg",
+    "serialize_map_yaml",
     "validate_map",
 ]

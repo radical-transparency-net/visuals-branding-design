@@ -6,3 +6,10 @@ Thumbs.db
 *.tmp
 .agents/local/**
 .agents/rules/local-*
+packages/rt-plot/node_modules/
+packages/rt-plot/dist/
+packages/rt-plot/dist-test/
+packages/rt-plot-playground/node_modules/
+packages/rt-plot-playground/dist-test/
+cartography/playground/
+_site/

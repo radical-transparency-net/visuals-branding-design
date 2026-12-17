@@ -280,7 +280,12 @@
 <body data-surface="rt-light">
   <div class="wrap">
     <header>
-      <p style="margin: 0 0 0.4rem 0; font-size: 0.85rem;"><a href="../index.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">&larr; Visuals Index</a></p>
+      <p style="margin: 0 0 0.4rem 0; font-size: 0.85rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+        <a href="../index.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">&larr; Visuals Index</a>
+        <a href="playground/index.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">Open Interactive Playground &rarr;</a>
+        <a href="playground/mermaid-demo.html" style="color: var(--accent); text-decoration: none; font-weight: 600;">Mermaid Plugin &amp; CSS Override Demo &rarr;</a>
+        <a href="CSS.md" style="color: var(--accent); text-decoration: none; font-weight: 600;">SVG CSS Reference</a>
+      </p>
       <h1>60° Hex-Lace Transit Cartography — Pattern Suite &amp; YAML Showcase</h1>
       <p class="subtitle">
         Deterministic Bruges <em>tullegrond</em> hex-grid cartography combining a ghosted lace lattice backdrop, 60°/0°/90° color-coded link-relation tracks with grid-rhythmic directional chevrons, and 13 hexagonal resource types (+ <code>type+</code>/<code>type-</code> modifiers) across RT-P01–RT-P09.
@@ -295,7 +300,7 @@
         <button class="surf-btn" data-surface="rt-navy" data-theme="dark">RT Navy (#0b1c30)</button>
         <button class="surf-btn" data-surface="black" data-theme="dark">Black (#000000)</button>
       </div>
-      <div class="meta-note">tokens.json v1.1.0 · icons.json (13 types) · rt-linkmap/v1</div>
+      <div class="meta-note">tokens.json v1.2.0 · icons.json (13 types) · rt-linkmap/v1</div>
     </div>
 
     <section>
@@ -335,6 +340,10 @@
         yaml: `schema: rt-linkmap/v1
 id: ex01-basics-and-modifiers
 title: "Example 01: Basics, Style Modifiers & Labels"
+
+layout:
+  label:
+    style: normal
 
 nodes:
   doc:
@@ -416,9 +425,11 @@ edges:
   hub->catalog:
     type: rel/api-catalog
     route: [[2, 8], $]               # mix absolute [col, row] + '$'
+    label: { offset: 11px }
   catalog->hub:
     type: rel/item
-    route: [$, [2, 8]]`
+    route: [$, [2, 8]]
+    label: { offset: 11px }`
       },
       {
         stem: "ex03-zones-and-layout",
@@ -469,8 +480,107 @@ edges:
   root->api:
     type: robots/sitemap
     label: { side: bottom }
-  api->catalog: rel/api-catalog
-  catalog->api: rel/item`
+  api->catalog:
+    type: rel/api-catalog
+    label: { offset: 11px }
+  catalog->api:
+    type: rel/item
+    label: { offset: 11px }`
+      },
+      {
+        stem: "ex04-pills-bundles-routes",
+        title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes",
+        summary: "Default rotated pill labels, layout.label.bundle: auto split-cap counts, centered fan-out arrivals, type? missing, and rotated pill badge zone",
+        yaml: `schema: rt-linkmap/v1
+id: ex04-pills-bundles-routes
+title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes"
+
+layout:
+  spacing: 1.1
+  label:
+    bundle: auto
+
+zones:
+  conneg_zone:
+    shape: hex_hull
+    nodes: [rep_html, rep_jsonld, rep_ttl, missing_canon]
+    pad: 0.9dx
+    family: conneg
+    label:
+      badge: "RT-P03"
+      text: "Content Neg."
+      style: pill
+      edge: SE
+      side: outside
+      offset: 16px
+
+nodes:
+  weblink:
+    at: [5, 6]
+    type: resource+
+    label: { text: "weblink", pos: W, style: pill }
+  ls1: { at: [0, 3], type: linkset, label: { text: "weblink.linkset\\nradical-transparency.net", pos: W } }
+  ls2: { at: [2, 0], type: linkset, label: { text: "weblink.linkset.json", pos: NW } }
+  ls3: { at: [3, -1], type: pid, label: { text: "w3id.org/linkset", pos: N } }
+  ls4: { at: [4, 1], type: pid, label: { text: "w3id.org/linkset.json", pos: NE } }
+  rep_html: { at: [9, 4], type: representation, label: { text: "index.html", pos: E } }
+  rep_jsonld: { at: [11, 6], type: representation, label: { text: "weblink.jsonld", pos: E } }
+  rep_ttl: { at: [9, 8], type: representation, label: { text: "weblink.ttl", pos: E } }
+  missing_canon: { at: [7, 10], type: pid?, label: { text: "Missing:\\nrel=\\"canonical\\"", pos: [S, 0px, 6px] } }
+  missing_profile: { at: [9, 1], type: profile?, state: dimmed, label: { text: "Missing:\\nrel=\\"profile\\"", pos: E } }
+
+edges:
+  weblink->ls1: { type: rel/linkset, route: [3NW] }
+  weblink->ls2: { type: rel/linkset, route: [3NW] }
+  weblink->ls3: { type: rel/linkset, route: [3NW] }
+  weblink->ls4: { type: rel/linkset, route: [3NW] }
+  weblink->rep_html: { type: rel/alternate, route: [3E] }
+  weblink->rep_jsonld: { type: rel/alternate, route: [3E] }
+  weblink->rep_ttl: { type: rel/alternate, route: [3E] }
+  weblink->missing_canon: { type: rel/canonical?, route: [$, 2SE], label: { at: 0.48 } }
+  weblink->missing_profile: { type: rel/profile?, state: dimmed, route: [$, 5NE], label: { at: 0.52 } }`
+      },
+      {
+        stem: "ex05-workflow-prov-extensions",
+        title: "Example 05: Custom PROV Theme, Bridge Routes & Workflow Fan-In",
+        summary: "theme.families with types[], CURIE edges (prov:*), N badges, S step labels, N zone titles, and '..' bridge fan-in",
+        yaml: `schema: rt-linkmap/v1
+id: ex05-workflow-prov-extensions
+title: "Example 05: Custom PROV Theme, Bridge Routes & Workflow Fan-In"
+
+layout:
+  spacing: 1.15
+  label:
+    bundle: auto
+
+theme:
+  families:
+    prov_agent: { label: "PROV Agent Association", types: ["prov:wasAssociatedWith"], light: "#0e7c61", dark: "#43d1a8" }
+    prov_plan: { label: "PROV Plan Usage", types: ["prov:used"], light: "#1c4ed8", dark: "#729eff" }
+    prov_flow: { label: "PROV Control Flow", types: ["prov:wasInformedBy"], light: "#a62c4b", dark: "#f07896" }
+
+zones:
+  step1: { shape: rect, cells: [3, 1, 5, 7], shade: 0, label: { text: "STEP 1  Direct Conneg", pos: N } }
+  step2: { shape: rect, cells: [8, 1, 18, 7], shade: 0, label: { text: "STEP 2  Link Header & Linkset", pos: N } }
+
+nodes:
+  agent: { at: [0, 2], type: api, badge: { text: "AGENT", pos: N }, label: { text: "wrx v1.0.0", pos: W, max_chars: 18 } }
+  plan1: { at: [4, 2], type: profile, badge: { text: "PLAN", pos: N }, label: { text: "Step 1: Conneg", pos: E } }
+  act1: { at: [4, 6], type: concept, badge: { text: "STEP 1", pos: N }, label: { text: "Direct Content Negotiation", pos: S, max_chars: 24 } }
+  plan2: { at: [13, 2], type: profile, badge: { text: "PLAN", pos: N }, label: { text: "Step 2: Link Header", pos: E } }
+  act2a: { at: [9, 6], type: concept, badge: { text: "STEP 2", pos: N }, label: { text: "HTTP Link Header & Linkset", pos: S, max_chars: 22 } }
+  act2b: { at: [13, 6], type: concept, badge: { text: "STEP 2", pos: N }, label: { text: "RFC 9264 Linkset Resolution", pos: S, max_chars: 22 } }
+  act2c: { at: [17, 6], type: concept, badge: { text: "STEP 2", pos: N }, label: { text: "JSON Linkset Parse", pos: S, max_chars: 22 } }
+
+edges:
+  act1->agent: { type: prov:wasAssociatedWith, route: [$, 4W], label: { at: 0.52 } }
+  act1->plan1: { type: prov:used, label: false }
+  act2a->plan2: { type: prov:used, route: [1N, .., 1N], label: false }
+  act2b->plan2: { type: prov:used, route: [.., 1N], label: false }
+  act2c->plan2: { type: prov:used, route: [1N, .., 1N], label: false }
+  act2a->act1: { type: prov:wasInformedBy, label: { at: 0.45 } }
+  act2b->act2a: { type: prov:wasInformedBy, label: { at: 0.5 } }
+  act2c->act2b: { type: prov:wasInformedBy, label: false }`
       }
     ];
 

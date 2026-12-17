@@ -1,0 +1,46 @@
+{
+  "name": "@radical-transparency/rt-plot",
+  "version": "0.1.0",
+  "description": "Isomorphic 60-degree Hex-Lace Transit Cartography (rt-linkmap/v1) parser, linter, layout engine, SVG renderer, and Mermaid plugin.",
+  "license": "MIT",
+  "homepage": "https://radical-transparency-net.github.io/visuals-branding-design/cartography/preview.html",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/radical-transparency-net/visuals-branding-design.git",
+    "directory": "packages/rt-plot"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./mermaid": {
+      "types": "./dist/mermaid.d.ts",
+      "import": "./dist/mermaid.js",
+      "require": "./dist/mermaid.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "sync-assets": "node scripts/sync-assets.mjs",
+    "build": "node scripts/sync-assets.mjs && tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/sync-assets.mjs && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.0"
+  }
+}

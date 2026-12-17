@@ -31,7 +31,7 @@ edges:
   pid->core:
     type: redirect
     route: [$, 4E]
-    label: { side: top, offset: 13px }
+    label: { offset: 0px }
   core->pid:
     type: rel/cite-as
     route: [$, 4W]

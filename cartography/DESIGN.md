@@ -28,11 +28,11 @@ Pattern `RT-P10` (*Detached Local Storage*) depicts non-addressable local filesy
 
 Every generated diagram composes five deterministic SVG layers from bottom to top:
 
-1. **L0 — Monochrome Honeycomb Zones (Optional):** Lattice-snapped 6-half-plane pointy-top polygons (`shape: hex` or `hex_hull`) with dashed borders and neutral slate opacity steps (`shade: 0, 1, 2` in [`tokens.json`](tokens.json)). Zone walls snap upward to integer multiples of $DX / 2$ along the six pointy-top normals (`E`, `SE`, `SW`, `W`, `NW`, `NE`), keeping all boundary edges coaxial with the *tullegrond* lattice (`90°` and `±30°`). Nested zones (`outermost -> innermost`) produce cumulative progressive shading without encoding color semantics, and zone labels rotate upright along a chosen bounding edge (`label_edge`, `label_side`, `label_t`). Zones are omitted in compact specification diagrams where uncluttered transit tracks read clearest.
+1. **L0 — Honeycomb & Framing Zones (Optional):** Lattice-snapped 6-half-plane pointy-top polygons (`shape: hex` or `hex_hull`) or rectangular frames (`shape: rect`) with dashed borders, monochrome opacity steps (`shade: 0, 1, 2`) or optional semantic `family` tinting, and `normal` or `pill` headers (with optional `badge`).
 2. **L1 — Ghosted *Tullegrond* Backdrop:** Pointy-top 60-degree hex mesh aligned to node centers (`0.7px` hairline + `1.05px` vertex pins) masked by an invariant radial fade (`#ffffff` center to `#282828` edge). Rendered above zones so the zones read as linen panels beneath the lace mesh.
-3. **L2 — Transit Threads & Chevrons:** Filleted polylines routed along native lattice bearings (`0°`, `±60°`, `±120°`, `90°`), trimmed flush to source/target hex boundaries, terminated by docking beads, and annotated with haloed chevrons spaced rhythmically along straight spans (`chevron_step: 45px`). `inferred` threads (`type?`) render dashed with translucent opacity (`0.58` stroke, `0.78` label) so explicit `declared` links stay visually foregrounded.
-4. **L3 — Hexagonal Station Nodes:** Single-rim hexes (`node_r: 18.5`), double-rim interchange hubs (`type+`, `hub_r: 21.5`, `hub_outer_r: 26.0`) with corner pin-dots, and deprecated stations (`type-`, dashed crimson rim with muted glyph) housing 13 standardized vector icons (`rt_plot.icons` / `icons.json`).
-5. **L4 — Haloed Labels:** Literal two-pass SVG haloed labels (`-halo` stroke under foreground text for universal `rsvg-convert` and browser fidelity) rendered in monospace (`rel-label` rotated along span angles; `uri-label` placed on compass offsets).
+3. **L2 — Transit Threads & Chevrons:** Filleted polylines routed along native lattice bearings (`0°`, `±60°`, `±120°`, `90°`), optionally using `..` bridge steps and `$` span markers, trimmed flush to source/target hex boundaries, terminated by docking beads, and annotated with haloed chevrons spaced rhythmically along straight spans (`chevron_step: 45px`, suppressed beneath centered pill labels). `inferred` threads (`type?`) render dashed with translucent opacity (`0.58` stroke, `0.78` label) so explicit `declared` links stay visually foregrounded.
+4. **L3 — Hexagonal Station Nodes:** Single-rim hexes (`node_r: 18.5`), double-rim interchange hubs (`type+`, `hub_r: 21.5`, `hub_outer_r: 26.0`), deprecated stations (`type-`, dashed crimson rim), and missing/expected stations (`type?`, dashed muted rim with `?` indicator), with optional `NESW` text `badge` or status `indicator` and 13 standardized vector icons (`rt_plot.icons` / `icons.json`).
+5. **L4 — Labels & Split Pills:** Framed horizontal/rotated capsule pills (`pill`, default for edges) or two-pass haloed text (`normal`, default for stations and zones), optional `badge` prefixes (`"{badge} · {text}"` in `normal` or `[ badge | text ]` in `pill`) across stations, zones, and edges, and automatic bulk corridor bundle pills with split-cap negative count chips (`[ label | N ]`).
 
 ---
 
@@ -45,7 +45,7 @@ Nodes sit on an odd-r pointy-top hexagonal lattice (`grid.r = 26.0` default):
 - Odd rows shift right by $+0.5 \cdot DX$: $x = (\text{col} + \text{shift}) \cdot DX$, $y = \text{row} \cdot DY$
 - Two rows vertical (`col` constant, parity preserved) yield exact $90^\circ$; steps of `(±1, ±2)` or `(±0.5, ±1)` parity-matched yield exact $\pm 60^\circ / \pm 120^\circ$.
 - Bidirectional tracks sharing two endpoints use `lane` offsets (`lane_step = 9.5px`) perpendicular to edge direction and opposite `label_side` placement (`top` vs. `bottom`, or `left` vs. `right`).
-- Relation labels rotate upright along their exact span bearing (`(-90°, +90°]`, i.e., `0°`, `±60°`, or `+90°`) by default (`label_rotate: true`).
+- Relation labels rotate upright along their exact span bearing (`(-90°, +90°]`, i.e., `0°`, `±60°`, or `+90°`) by default (`layout.label.rotate: true`, independent of `style`).
 
 ---
 
@@ -65,7 +65,7 @@ Color is strictly reserved for 7 semantic Web-Linking families plus 2 supporting
 | `transport` | HTTP & Crawl Mechanics | `redirect`, `robots`, `loc` | dotted (`transport`) |
 | `deprecated` | Deprecated Anti-pattern | `deprecated` | short-dash (`deprecated`) |
 
-Every pattern and the Master Legend (`rt-cartography-legend`) render in dual polarity (`light` and dark `-inverse`) using surface tokens `#ffffff`/`#0b1c30`. Both variants emit static literal hex colors so `rsvg-convert`, Inkscape, and browsers match without CSS custom-property discrepancies.
+Every pattern and the Master Legend (`rt-cartography-legend`) render in dual polarity (`light` and dark `-inverse`) using surface tokens `#ffffff`/`#0b1c30`. Both variants emit static literal hex colors inside `<style>` rules scoped to each diagram's unique `#<svg-id>` (plus suffixed `<defs>` IDs) so multiple inline SVGs coexist on one page without style or mask collisions, while `rsvg-convert`, Inkscape, and browsers match identically. See [`CSS.md`](CSS.md) for the full CSS class and override reference.
 
 ---
 
@@ -75,9 +75,10 @@ Every pattern and the Master Legend (`rt-cartography-legend`) render in dual pol
 
 `resource`, `concept`, `representation`, `pid`, `profile`, `metadata`, `linkset`, `api`, `subset`, `catalog`, `sitemap`, `robots`, `version`.
 
-Station modifiers (`+` / `-`) alter styling independently of type:
+Station modifiers (`+` / `-` / `?`) alter styling independently of type:
 - `type+` (`style: hub`): double lace rim with corner pins.
 - `type-` (`style: deprecated`): dashed crimson rim with muted resource icon (`opacity: 0.46`).
+- `type?` (`style: missing`): dashed muted rim with `?` corner badge and muted icon (`opacity: 0.42`).
 
 Running `rt-plot render` (or `python3 cartography/render_map.py`) exports `cartography/icons.json` automatically alongside [`tokens.json`](tokens.json) so downstream TypeScript viewers (`webmap-ER`, `stitch`) can share identical colors, dash styles, and station glyphs.
 
@@ -87,10 +88,10 @@ Running `rt-plot render` (or `python3 cartography/render_map.py`) exports `carto
 
 Maps follow the `rt-linkmap/v1` dialect documented in [`SCHEMA.md`](SCHEMA.md) and validated by [`map.schema.json`](map.schema.json):
 
-- `schema`, `id`, `title`, and optional `layout: { spacing, text_scale, margin }` (with `px` or `dx` units).
-- `zones` (optional mapping): `zone_id -> { shape: hex | hex_hull | rect, center? | nodes? | cells?, radius? | pad?, expand?, shade, label? }`
-- `nodes` (mapping): `station_id -> { at: [col, row], type: "<type>[+|-]", style?, badge?, label? }`
-- `edges` (mapping): `"from->to" -> "<type>" | { type, params?, style?, label?, route?, lane? } | [...]` (with relative compass steps, inline `$` label marker, automatic corridor bundling, and `lane: k/N` overrides).
+- `schema`, `id`, `title`, optional `class`, `layout: { spacing, text_scale, margin, label: { style, rotate, bundle } }`, and `theme: { class, families, css }`.
+- `zones` (optional mapping): `zone_id -> { id?, class?, shape: hex | hex_hull | rect, center? | nodes? | cells?, radius? | pad?, expand?, shade, family?, state?, label? }`.
+- `nodes` (mapping): `station_id -> { id?, class?, at: [col, row], type: "<type>[+|-|?]", style?, state?, badge?, indicator?, label? }`.
+- `edges` (mapping): `"from->to" -> "<type>" | { id?, class?, type, params?, family?, style?, state?, label?, route?, lane? } | [...]` (supporting compass steps, `..` bridge markers, `$` label markers, automatic corridor bundling, and `lane: k/N` / `{ at-start, at-end }` overrides).
 
 ---
 
@@ -112,6 +113,6 @@ PYTHONPATH=src python3 -m rt_plot render
 python3 cartography/render_map.py [--svg-only] [--map STEM]
 ```
 
-> **Future Interoperability Note (JS / Mermaid Plugin):** Because [`tokens.json`](tokens.json), `icons.json`, and [`map.schema.json`](map.schema.json) are completely language-neutral and decoupled from Python, a future TypeScript/JavaScript implementation can share the exact same lattice geometry, visual tokens, and `rt-linkmap/v1` grammar—including registering `rt-linkmap` as a custom Mermaid external diagram plugin (`mermaid.registerExternalDiagrams()`) or reusing it directly inside `webmap-ER` and `stitch`.
+> **TypeScript Package (`@radical-transparency/rt-plot`):** Located in [`packages/rt-plot/`](../packages/rt-plot), the isomorphic TypeScript implementation bundles `tokens.json` and `icons.json`, implements the full `rt-linkmap/v1` parser/serializer/validator/layout/SVG pipeline (plus `data-*` attributes, render-time `focus` filtering, and a `@radical-transparency/rt-plot/mermaid` external diagram plugin), and is cross-verified by a Python↔TypeScript parity test suite across all maps.
 
-Open [`preview.html`](preview.html) in a browser to inspect light/dark polarity switching, didactic YAML language examples, and side-by-side comparisons against legacy spec diagrams.
+Open [`preview.html`](preview.html) to inspect light/dark polarity switching, didactic YAML language examples, and side-by-side pattern comparisons, or launch the interactive TypeScript editor in [`playground/index.html`](playground/index.html) (`packages/rt-plot-playground/`).

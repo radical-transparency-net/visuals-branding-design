@@ -101,6 +101,18 @@ ICONS: dict[str, str] = {
 }
 
 
+def extend_icons(
+    overrides: dict[str, str] | None,
+    base: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """Return a copy of `base` (default `ICONS`) extended with custom SVG icon snippets."""
+    merged = dict(ICONS if base is None else base)
+    if overrides:
+        for k, v in overrides.items():
+            merged[str(k)] = str(v)
+    return merged
+
+
 def export_icons_json(out_path: Path) -> None:
     """Export normalized icon SVG snippets for downstream JS/TS tooling."""
     out_path.write_text(json.dumps(ICONS, indent=2) + "\n", encoding="utf-8")

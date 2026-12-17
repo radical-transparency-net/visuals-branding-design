@@ -2,6 +2,9 @@ schema: rt-linkmap/v1
 id: rt-p07-catalog-assistance
 title: "RT-P07: Catalog Assistance"
 
+layout:
+  spacing: 1.15
+
 nodes:
   hostname:
     at: [1, 0]
@@ -82,10 +85,18 @@ edges:
     type: rel/collection
     route: [$, 3S]
     label: { side: right, offset: 13px }
-  api_sitemap->api: rel/self
-  api->api_sitemap: rel/alternate
-  cat_sitemap->catalog: rel/self
-  catalog->cat_sitemap: rel/alternate
+  api_sitemap->api:
+    type: rel/self
+    label: { offset: 11px }
+  api->api_sitemap:
+    type: rel/alternate
+    label: { offset: 11px }
+  cat_sitemap->catalog:
+    type: rel/self
+    label: { offset: 11px }
+  catalog->cat_sitemap:
+    type: rel/alternate
+    label: { offset: 11px }
   api->catalog:
     type: rel/api-catalog
     label: { offset: 14px }

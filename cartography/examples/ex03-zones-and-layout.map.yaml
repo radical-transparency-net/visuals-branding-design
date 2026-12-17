@@ -43,5 +43,9 @@ edges:
   root->api:
     type: robots/sitemap
     label: { side: bottom }
-  api->catalog: rel/api-catalog
-  catalog->api: rel/item
+  api->catalog:
+    type: rel/api-catalog
+    label: { offset: 11px }
+  catalog->api:
+    type: rel/item
+    label: { offset: 11px }

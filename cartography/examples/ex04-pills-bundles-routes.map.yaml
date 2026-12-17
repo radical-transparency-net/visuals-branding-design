@@ -1,0 +1,100 @@
+schema: rt-linkmap/v1
+id: ex04-pills-bundles-routes
+title: "Example 04: Pill Labels, Bulk Bundles, Route Bundling & Missing Nodes"
+
+layout:
+  spacing: 1.1
+  label:
+    bundle: auto
+
+zones:
+  conneg_zone:
+    shape: hex_hull
+    nodes: [rep_html, rep_jsonld, rep_ttl, missing_canon]
+    pad: 0.9dx
+    family: conneg
+    label:
+      badge: "RT-P03"
+      text: "Content Neg."
+      style: pill
+      edge: SE
+      side: outside
+      offset: 16px
+
+nodes:
+  weblink:
+    at: [5, 6]
+    type: resource+
+    label: { text: "weblink", pos: W, style: pill }
+  ls1:
+    at: [0, 3]
+    type: linkset
+    label: { text: "weblink.linkset\nradical-transparency.net", pos: W }
+  ls2:
+    at: [2, 0]
+    type: linkset
+    label: { text: "weblink.linkset.json", pos: NW }
+  ls3:
+    at: [3, -1]
+    type: pid
+    label: { text: "w3id.org/linkset", pos: N }
+  ls4:
+    at: [4, 1]
+    type: pid
+    label: { text: "w3id.org/linkset.json", pos: NE }
+  rep_html:
+    at: [9, 4]
+    type: representation
+    label: { text: "index.html", pos: E }
+  rep_jsonld:
+    at: [11, 6]
+    type: representation
+    label: { text: "weblink.jsonld", pos: E }
+  rep_ttl:
+    at: [9, 8]
+    type: representation
+    label: { text: "weblink.ttl", pos: E }
+  missing_canon:
+    at: [7, 10]
+    type: pid?
+    label: { text: "Missing:\nrel=\"canonical\"", pos: [S, 0px, 6px] }
+  missing_profile:
+    at: [9, 1]
+    type: profile?
+    state: dimmed
+    label: { text: "Missing:\nrel=\"profile\"", pos: E }
+
+edges:
+  weblink->ls1:
+    type: rel/linkset
+    route: [3NW]
+  weblink->ls2:
+    type: rel/linkset
+    route: [3NW]
+  weblink->ls3:
+    type: rel/linkset
+    route: [3NW]
+  weblink->ls4:
+    type: rel/linkset
+    route: [3NW]
+
+  weblink->rep_html:
+    type: rel/alternate
+    route: [3E]
+  weblink->rep_jsonld:
+    type: rel/alternate
+    route: [3E]
+  weblink->rep_ttl:
+    type: rel/alternate
+    route: [3E]
+
+  weblink->missing_canon:
+    type: rel/canonical?
+    route: [$, 2SE]
+    label: { at: 0.48 }
+
+  weblink->missing_profile:
+    type: rel/profile?
+    state: dimmed
+    route: [$, 5NE]
+    label: { at: 0.52 }

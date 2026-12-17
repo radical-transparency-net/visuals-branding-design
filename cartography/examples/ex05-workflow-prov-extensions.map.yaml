@@ -1,0 +1,105 @@
+schema: rt-linkmap/v1
+id: ex05-workflow-prov-extensions
+title: "Example 05: Custom PROV Theme, Bridge Routes & Workflow Fan-In"
+
+layout:
+  spacing: 1.15
+  label:
+    bundle: auto
+
+theme:
+  families:
+    prov_agent:
+      label: "PROV Agent Association"
+      types: ["prov:wasAssociatedWith"]
+      light: "#0e7c61"
+      dark: "#43d1a8"
+    prov_plan:
+      label: "PROV Plan Usage"
+      types: ["prov:used"]
+      light: "#1c4ed8"
+      dark: "#729eff"
+    prov_flow:
+      label: "PROV Control Flow"
+      types: ["prov:wasInformedBy"]
+      light: "#a62c4b"
+      dark: "#f07896"
+
+zones:
+  step1:
+    shape: rect
+    cells: [3, 1, 5, 7]
+    shade: 0
+    label: { text: "STEP 1  Direct Conneg", pos: N }
+  step2:
+    shape: rect
+    cells: [8, 1, 18, 7]
+    shade: 0
+    label: { text: "STEP 2  Link Header & Linkset", pos: N }
+
+nodes:
+  agent:
+    at: [0, 2]
+    type: api
+    badge: { text: "AGENT", pos: N }
+    label: { text: "wrx v1.0.0", pos: W, max_chars: 18 }
+  plan1:
+    at: [4, 2]
+    type: profile
+    badge: { text: "PLAN", pos: N }
+    label: { text: "Step 1: Conneg", pos: E }
+  act1:
+    at: [4, 6]
+    type: concept
+    badge: { text: "STEP 1", pos: N }
+    label: { text: "Direct Content Negotiation", pos: S, max_chars: 24 }
+  plan2:
+    at: [13, 2]
+    type: profile
+    badge: { text: "PLAN", pos: N }
+    label: { text: "Step 2: Link Header", pos: E }
+  act2a:
+    at: [9, 6]
+    type: concept
+    badge: { text: "STEP 2", pos: N }
+    label: { text: "HTTP Link Header & Linkset", pos: S, max_chars: 22 }
+  act2b:
+    at: [13, 6]
+    type: concept
+    badge: { text: "STEP 2", pos: N }
+    label: { text: "RFC 9264 Linkset Resolution", pos: S, max_chars: 22 }
+  act2c:
+    at: [17, 6]
+    type: concept
+    badge: { text: "STEP 2", pos: N }
+    label: { text: "JSON Linkset Parse", pos: S, max_chars: 22 }
+
+edges:
+  act1->agent:
+    type: prov:wasAssociatedWith
+    route: [$, 4W]
+    label: { at: 0.52 }
+  act1->plan1:
+    type: prov:used
+    label: false
+  act2a->plan2:
+    type: prov:used
+    route: [1N, .., 1N]
+    label: false
+  act2b->plan2:
+    type: prov:used
+    route: [.., 1N]
+    label: false
+  act2c->plan2:
+    type: prov:used
+    route: [1N, .., 1N]
+    label: false
+  act2a->act1:
+    type: prov:wasInformedBy
+    label: { at: 0.45 }
+  act2b->act2a:
+    type: prov:wasInformedBy
+    label: { at: 0.5 }
+  act2c->act2b:
+    type: prov:wasInformedBy
+    label: false

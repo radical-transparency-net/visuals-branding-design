@@ -72,8 +72,12 @@ edges:
   api_curr->prof_curr:
     type: rel/profile
     label: { side: right, offset: 13px }
-  prof_pid->prof_curr: rel/latest-version
-  prof_curr->prof_pid: rel/schema:hasPart
+  prof_pid->prof_curr:
+    type: rel/latest-version
+    label: { offset: 11px }
+  prof_curr->prof_pid:
+    type: rel/schema:hasPart
+    label: { offset: 11px }
   prof_curr->prof_prev:
     type: rel/predecessor-version
     route: [$, 5E]

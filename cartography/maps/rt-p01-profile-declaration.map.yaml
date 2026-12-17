@@ -35,16 +35,16 @@ zones:
     nodes: [profile, resource]
     pad: 1.0dx
     shade: 2
-    label: { text: "@LVL0 :: DECLARATION", edge: NW, side: inside, at: 0.5 }
+    label: { badge: "LVL0", text: "DECLARATION", style: pill, edge: NW, side: inside, at: 0.5 }
   lvl1:
     shape: hex_hull
     nodes: [resource, profile, prof_type]
     pad: 1.0dx
     shade: 1
-    label: { text: "@LVL1 :: TYPE", edge: NW, side: inside, at: 0.8 }
+    label: { badge: "LVL1", text: "TYPE", style: pill, edge: NW, side: inside, at: 0.8 }
   lvl2:
     shape: hex_hull
     nodes: [resource, profile, prof_type, prof_desc]
     pad: 1.0dx
     shade: 0
-    label: { text: "@LVL2 :: DESCRIPTION", edge: SW, side: inside, at: 0.8 }
+    label: { badge: "LVL2", text: "DESCRIPTION", style: pill, edge: SW, side: inside, at: 0.8 }

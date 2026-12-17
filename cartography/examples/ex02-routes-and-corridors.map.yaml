@@ -39,6 +39,8 @@ edges:
   hub->catalog:
     type: rel/api-catalog
     route: [[2, 8], $]               # mix absolute [col, row] + '$'
+    label: { offset: 11px }
   catalog->hub:
     type: rel/item
     route: [$, [2, 8]]
+    label: { offset: 11px }

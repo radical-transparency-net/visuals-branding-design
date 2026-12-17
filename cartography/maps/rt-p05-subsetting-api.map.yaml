@@ -2,6 +2,9 @@ schema: rt-linkmap/v1
 id: rt-p05-subsetting-api
 title: "RT-P05: Subsetting API"
 
+layout:
+  spacing: 1.15
+
 nodes:
   dataset_pid:
     at: [0, 4]
@@ -44,7 +47,7 @@ edges:
     label: { side: left, offset: 13px }
   fragment->api_catalog:
     type: rel/api-catalog
-    label: { side: bottom, offset: 13px }
+    label: { offset: 0px }
   base_api->api_catalog:
     type: rel/api-catalog
     label: { offset: 13px }
@@ -56,22 +59,22 @@ edges:
     lane:
       at-start: 1/4
     route: [2E, $]
-    label: { side: top, at: 0.43, offset: 15px }
+    label: { side: top, at: 0.35, offset: 13px }
   base_api->svc_doc:
     type: rel/service-doc
     lane:
       at-start: 2/4
     route: [2E, 1SE, $]
-    label: { side: top, at: 0.4, offset: 11px }
+    label: { side: top, at: 0.35, offset: 12px }
   base_api->svc_meta:
     type: rel/service-meta
     route: [2E, 2SE, $]
     lane:
       at-start: 3/4
-    label: { side: top, at: 0.4, offset: 11px }
+    label: { side: top, at: 0.35, offset: 12px }
   base_api->svc_status:
     type: rel/status
     route: [2E, 3SE, $]
     lane:
       at-start: 4/4
-    label: { side: top, offset: 11px }
+    label: { offset: 0px }

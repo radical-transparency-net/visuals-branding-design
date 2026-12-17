@@ -2,6 +2,10 @@ schema: rt-linkmap/v1
 id: ex01-basics-and-modifiers
 title: "Example 01: Basics, Style Modifiers & Labels"
 
+layout:
+  label:
+    style: normal
+
 nodes:
   doc:
     at: [0, 4]
